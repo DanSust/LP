@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 using LP.Common;
 using LP.Entity;
 using LP.Server.DTO.Profiles;
@@ -222,19 +223,25 @@ public sealed class ProfilesController : ControllerBase
     {
         var interests = await LoadInterestsAsync(rows);
 
-        return rows.Select(row => new PublicProfileDetailDto
+        return rows.Select(row =>
         {
-            Id = row.Id,
-            Slug = BuildSlug(row.Name, row.Id),
-            Name = row.Name,
-            Age = ComputeAge(row.Birthday),
-            City = row.City,
-            Summary = BuildSummary(row.Description),
-            Description = row.Description,
-            PhotoId = row.MainPhotoId ?? row.FirstPhotoId,
-            Interests = interests.TryGetValue(row.Id, out var list) ? list : [],
-            IsDemo = true,
-            AiGenerated = true
+            var profileInterests = interests.TryGetValue(row.Id, out var list) ? list : [];
+            var age = ComputeAge(row.Birthday);
+
+            return new PublicProfileDetailDto
+            {
+                Id = row.Id,
+                Slug = BuildSlug(row.Name, row.Id),
+                Name = row.Name,
+                Age = age,
+                City = row.City,
+                Summary = BuildSummary(row, age, profileInterests),
+                Description = NormalizeText(row.Description),
+                PhotoId = row.MainPhotoId ?? row.FirstPhotoId,
+                Interests = profileInterests,
+                IsDemo = true,
+                AiGenerated = true
+            };
         }).ToList();
     }
 
@@ -311,22 +318,104 @@ public sealed class ProfilesController : ControllerBase
         return age;
     }
 
-    private static string BuildSummary(string? description)
+    /// <summary>
+    /// Краткое, но информативное представление анкеты для карточек каталога и SEO.
+    /// Описание здесь не повторяется: в нём есть только возраст, город и интересы.
+    /// </summary>
+    private static string BuildSummary(DemoProfileRow row, int age, IReadOnlyList<string> interests)
     {
-        var text = (description ?? string.Empty)
-            .Replace('\r', ' ')
-            .Replace('\n', ' ')
+        var sentences = new List<string>
+        {
+            string.IsNullOrWhiteSpace(row.City)
+                ? $"{row.Name} — {AgeText(age)}."
+                : $"{row.Name} — {AgeText(age)}, город {row.City}."
+        };
+
+        if (interests.Count > 0)
+        {
+            var top = interests.Take(5).ToArray();
+            var names = top.Length > 1
+                ? string.Join(", ", top[..^1]) + " и " + top[^1]
+                : top[0];
+
+            sentences.Add($"В анкете отмечены интересы: {names}.");
+        }
+        else
+        {
+            sentences.Add("Интересы в анкете не указаны.");
+        }
+
+        // Берём не больше двух предложений исходного описания, чтобы итог был 3–5 предложений.
+        foreach (var sentence in SplitSentences(NormalizeText(row.Description)).Take(2))
+        {
+            sentences.Add(sentence);
+        }
+
+        //sentences.Add(
+        //    "Это демо-профиль, созданный ИИ: анкета нужна только для демонстрации и не участвует в ленте знакомств.");
+
+        return string.Join(" ", sentences.Take(5));
+    }
+
+    private static IEnumerable<string> SplitSentences(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            yield break;
+        }
+
+        foreach (Match match in Regex.Matches(text, @"[^.!?]+[.!?]*"))
+        {
+            var sentence = match.Value.Trim();
+            if (sentence.Length == 0)
+            {
+                continue;
+            }
+
+            if (!sentence.EndsWith('.') && !sentence.EndsWith('!') && !sentence.EndsWith('?'))
+            {
+                sentence += ".";
+            }
+
+            yield return sentence;
+        }
+    }
+
+    private static string AgeText(int age)
+    {
+        var lastTwo = age % 100;
+        var lastOne = age % 10;
+
+        if (lastTwo is >= 11 and <= 14)
+        {
+            return $"{age} лет";
+        }
+
+        return lastOne switch
+        {
+            1 => $"{age} год",
+            2 or 3 or 4 => $"{age} года",
+            _ => $"{age} лет"
+        };
+    }
+
+    private static string NormalizeText(string? value) =>
+        (value ?? string.Empty)
+            .Replace("\r\n", "\n", StringComparison.Ordinal)
+            .Replace('\r', '\n')
             .Trim();
 
-        if (text.Length <= 220)
+    private static string TruncateText(string text, int maxLength)
+    {
+        if (text.Length <= maxLength)
         {
             return text;
         }
 
-        var separator = text.LastIndexOf(' ', 220);
-        if (separator < 120)
+        var separator = text.LastIndexOf(' ', maxLength);
+        if (separator < maxLength / 2)
         {
-            separator = 220;
+            separator = maxLength;
         }
 
         return text[..separator].TrimEnd() + "…";

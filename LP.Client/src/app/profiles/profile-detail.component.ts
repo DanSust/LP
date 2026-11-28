@@ -114,13 +114,14 @@ export class ProfileDetailComponent implements OnInit, OnDestroy {
     const path = `/profiles/${item.slug}`;
     const age = this.ageText(item.age);
     const title = `${item.name}, ${age} — демо-профиль Made4Love`;
-    const description =
+    const fullDescription =
       item.summary ||
       `Демо-профиль Made4Love, созданный ИИ: ${item.name}, ${age}${item.city ? ', ' + item.city : ''}.`;
+    const metaDescription = this.shorten(fullDescription, 160);
 
     this.seoService.updateMetaTags({
       title,
-      description,
+      description: metaDescription,
       url: path,
       type: 'website',
       image: this.photoFor(item),
@@ -132,7 +133,7 @@ export class ProfileDetailComponent implements OnInit, OnDestroy {
       '@context': 'https://schema.org',
       '@type': 'ProfilePage',
       name: title,
-      description,
+      description: fullDescription,
       url: this.seoService.absoluteUrl(path),
       mainEntityOfPage: this.seoService.absoluteUrl(path),
       inLanguage: 'ru-RU',
@@ -144,13 +145,24 @@ export class ProfileDetailComponent implements OnInit, OnDestroy {
       mainEntity: {
         '@type': 'Person',
         name: `${item.name}, ${age}`,
-        description,
+        description: fullDescription,
         disambiguatingDescription:
           'Демонстрационная анкета, созданная ИИ; не участвует в ленте знакомств.',
         image: this.seoService.absoluteUrl(this.photoFor(item)),
         knowsAbout: item.interests
       }
     });
+  }
+
+  /** Meta-description должен быть коротким, в JSON-LD можно оставить полный текст. */
+  private shorten(text: string, maxLength: number): string {
+    if (text.length <= maxLength) {
+      return text;
+    }
+
+    const separator = text.lastIndexOf(' ', maxLength);
+    const end = separator > maxLength / 2 ? separator : maxLength;
+    return `${text.slice(0, end).trimEnd()}…`;
   }
 
   private applyNotFoundSeo(): void {
