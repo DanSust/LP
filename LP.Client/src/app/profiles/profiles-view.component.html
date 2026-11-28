@@ -1,0 +1,86 @@
+<app-splash-screen [visible]="isLoading" [inline]="true" text="Загружаем демо-профили" />
+
+<div class="profiles-page">
+  <header class="profiles-hero">
+    <p class="eyebrow">Made4Love · демо</p>
+    <h1>Демо-профили Made4Love</h1>
+    <p class="lead">
+      Примеры анкет, созданные искусственным интеллектом. В каталог попадают
+      профили, зарегистрированные до 1 ноября 2026 года. Они показывают, как
+      выглядят интересы, описание и фотографии. Это демонстрация устройства
+      анкеты, а не лента знакомств — общение здесь недоступно.
+    </p>
+    <p class="disclaimer">
+      <mat-icon>info</mat-icon>
+      Каждая анкета помечена как «Демо-профиль, создан ИИ» и опубликована только для примера.
+    </p>
+  </header>
+
+  <main class="profiles-content">
+    @if (error) {
+      <div class="state state--error">
+        <mat-icon>cloud_off</mat-icon>
+        <p>{{ error }}</p>
+        <button type="button" class="btn-primary" (click)="retry()">Попробовать снова</button>
+      </div>
+    } @else if (items.length === 0 && isLoaded) {
+      <div class="state">
+        <mat-icon>person_off</mat-icon>
+        <h2>Демо-профили пока не опубликованы</h2>
+        <p>Загляните чуть позже — каталог примеров скоро появится.</p>
+        <a routerLink="/journal" class="btn-primary">Почитать журнал</a>
+      </div>
+    } @else {
+      <div class="profiles-grid">
+        @for (item of items; track item.slug) {
+          <article class="profile-card">
+            <a class="card-link" [routerLink]="['/profiles', item.slug]">
+              <div class="card-media">
+                <img
+                  [src]="photoFor(item)"
+                  [alt]="'Демо-профиль: ' + item.name"
+                  loading="lazy"
+                  referrerpolicy="no-referrer"
+                />
+                <span class="ai-badge">
+                  <mat-icon>auto_awesome</mat-icon>
+                  Демо-профиль, создан ИИ
+                </span>
+              </div>
+
+              <div class="card-body">
+                <h2>{{ item.name }}, {{ ageText(item.age) }}</h2>
+
+                @if (item.city) {
+                  <p class="card-city">
+                    <mat-icon>place</mat-icon>
+                    {{ item.city }}
+                  </p>
+                }
+
+                <p class="card-summary">{{ item.summary }}</p>
+
+                @if (item.interests.length > 0) {
+                  <div class="interest-list">
+                    @for (interest of item.interests.slice(0, 4); track interest) {
+                      <span class="interest-chip">{{ interest }}</span>
+                    }
+                  </div>
+                }
+
+                <span class="card-cta">Смотреть профиль →</span>
+              </div>
+            </a>
+          </article>
+        }
+      </div>
+    }
+  </main>
+
+  <footer class="profiles-footer">
+    <p>
+      Демо-профили помогают понять устройство анкеты, но не участвуют в ленте
+      знакомств. Для настоящего знакомства создайте свою анкету — это бесплатно.
+    </p>
+  </footer>
+</div>

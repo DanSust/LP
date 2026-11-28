@@ -3,7 +3,8 @@
  *
  * Зачем: nginx отдаёт один и тот же index.html на все маршруты, поэтому
  * поисковый робот без выполнения JS видит только <app-root></app-root>.
- * Скрипт создаёт /about/index.html, /events/index.html и 404.html с
+ * Скрипт создаёт /about/index.html, /events/index.html, /journal/index.html,
+ * /profiles/index.html и 404.html с
  * корректными title, description, canonical, Open Graph и видимым текстом.
  *
  * Запускается после сборки: npm run build (postbuild) или вручную
@@ -155,6 +156,31 @@ const pages = [
         url: `${site}/journal`,
         description:
           'Журнал Made4Love: разборы, городские подборки и материалы о знакомствах и отношениях.',
+        inLanguage: 'ru-RU',
+        isPartOf: { '@id': `${site}/#website` }
+      }
+    ]
+  },
+  {
+    path: '/profiles',
+    output: 'profiles/index.html',
+    title: 'Демо-профили Made4Love — анкеты, созданные ИИ',
+    description:
+      'Публичные демо-профили Made4Love, созданные ИИ: примеры оформления анкеты, интересов и фотографий. Не участвуют в ленте знакомств.',
+    robots: 'index,follow',
+    h1: 'Демо-профили Made4Love',
+    paragraphs: [
+      'Здесь собраны демо-профили, созданные искусственным интеллектом. В каталог попадают анкеты, зарегистрированные до 1 ноября 2026 года. Они показывают, как в Made4Love выглядят имя, возраст, город, интересы и описание профиля.',
+      'Каждая анкета явно помечена как «Демо-профиль, создан ИИ». Эти анкеты не участвуют в ленте знакомств и нужны только для примера устройства публичного профиля.'
+    ],
+    jsonLd: [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'CollectionPage',
+        name: 'Демо-профили Made4Love',
+        url: `${site}/profiles`,
+        description:
+          'Публичные демо-профили Made4Love, созданные ИИ. Не участвуют в ленте знакомств.',
         inLanguage: 'ru-RU',
         isPartOf: { '@id': `${site}/#website` }
       }

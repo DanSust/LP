@@ -1,6 +1,19 @@
 console.log('>>> PROXY CONFIG LOADED <<<');
 
 export default {
+  // Оба published-пути ведут к одному backend-эндпоинту /Profiles/sitemap.xml.
+  '/profiles/sitemap.xml': {
+    target: 'https://127.0.0.1:7010',
+    changeOrigin: true,
+    secure: false,
+    rewrite: () => '/Profiles/sitemap.xml'
+  },
+  '/profiles-sitemap.xml': {
+    target: 'https://127.0.0.1:7010',
+    changeOrigin: true,
+    secure: false,
+    rewrite: () => '/Profiles/sitemap.xml'
+  },
   '/journal-api': {
     target: 'https://127.0.0.1:7020',
     changeOrigin: true,

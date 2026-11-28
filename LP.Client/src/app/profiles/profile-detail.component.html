@@ -1,0 +1,94 @@
+<app-splash-screen [visible]="isLoading" [inline]="true" text="Загружаем демо-профиль" />
+
+<div class="detail-page">
+  <nav class="breadcrumbs" aria-label="Навигационная цепочка">
+    <a routerLink="/">Главная</a>
+    <span class="separator">/</span>
+    <a routerLink="/profiles">Демо-профили</a>
+    @if (item) {
+      <span class="separator">/</span>
+      <span class="current">{{ item.name }}</span>
+    }
+  </nav>
+
+  @if (notFound) {
+    <section class="state">
+      <mat-icon>search_off</mat-icon>
+      <h1>Демо-профиль не найден</h1>
+      <p>Возможно, анкета снята с публикации или ссылка устарела.</p>
+      <a routerLink="/profiles" class="btn-primary">Смотреть все демо-профили</a>
+    </section>
+  } @else if (error) {
+    <section class="state">
+      <mat-icon>cloud_off</mat-icon>
+      <h1>Не удалось загрузить профиль</h1>
+      <p>{{ error }}</p>
+      <button type="button" class="btn-primary" (click)="retry()">Попробовать снова</button>
+    </section>
+  } @else if (item) {
+    <article class="profile-article">
+      <header class="article-head">
+        <p class="eyebrow">Демо-профиль, создан ИИ</p>
+        <h1>{{ item.name }}, {{ ageText(item.age) }}</h1>
+
+        @if (item.city) {
+          <p class="article-meta">
+            <span class="meta-item">
+              <mat-icon>place</mat-icon>
+              {{ item.city }}
+            </span>
+          </p>
+        }
+
+        <p class="ai-notice">
+          <mat-icon>auto_awesome</mat-icon>
+          Это демо-профиль, созданный ИИ. Он нужен только для демонстрации
+          устройства анкеты: лента знакомств и общение с ним недоступны.
+        </p>
+      </header>
+
+      <figure class="article-image">
+        <img
+          [src]="photoFor(item)"
+          [alt]="'Демо-профиль: ' + item.name"
+          referrerpolicy="no-referrer"
+        />
+        <figcaption>Пример оформления профиля Made4Love. Изображение демонстрационное.</figcaption>
+      </figure>
+
+      <div class="article-layout">
+        <div class="article-main">
+          <p class="summary">{{ item.summary }}</p>
+          <div class="description">{{ item.description }}</div>
+        </div>
+
+        <aside class="article-aside">
+          <h2>О анкете</h2>
+          <dl>
+            <dt>Возраст</dt>
+            <dd>{{ ageText(item.age) }}</dd>
+
+            @if (item.city) {
+              <dt>Город</dt>
+              <dd>{{ item.city }}</dd>
+            }
+
+            <dt>Тип</dt>
+            <dd>Демо-профиль, создан ИИ</dd>
+          </dl>
+
+          @if (item.interests.length > 0) {
+            <h3>Интересы</h3>
+            <div class="article-tags">
+              @for (interest of item.interests; track interest) {
+                <span class="tag">{{ interest }}</span>
+              }
+            </div>
+          }
+
+          <a routerLink="/profiles" class="btn-ghost">Все демо-профили</a>
+        </aside>
+      </div>
+    </article>
+  }
+</div>

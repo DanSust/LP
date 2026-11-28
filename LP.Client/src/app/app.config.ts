@@ -87,6 +87,27 @@ const appRoutes: Routes = [
     }
   },
   {
+    path: "profiles",
+    loadComponent: () => import('./profiles/profiles-view.component').then(m => m.ProfilesViewComponent),
+    data: {
+      indexable: true,
+      canonical: '/profiles',
+      dynamicSeo: true,
+      seo: {
+        title: 'Демо-профили Made4Love — анкеты, созданные ИИ',
+        description: 'Публичные демо-профили Made4Love, созданные ИИ: примеры оформления анкеты, интересов и фотографий. Не участвуют в ленте знакомств.'
+      }
+    }
+  },
+  {
+    path: "profiles/:slug",
+    loadComponent: () => import('./profiles/profile-detail.component').then(m => m.ProfileDetailComponent),
+    data: {
+      indexable: true,
+      dynamicSeo: true
+    }
+  },
+  {
     path: "admin/events",
     loadComponent: () => import('./admin/admin-events.component').then(m => m.AdminEventsComponent),
     data: {
