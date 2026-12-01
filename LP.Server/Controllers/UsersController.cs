@@ -108,6 +108,37 @@ namespace LP.Server.Controllers
                 })
                 .ToListAsync();
 
+            int? compatibility = null;
+            var currentUserId = UserId;
+            if (currentUserId != Guid.Empty && id != currentUserId)
+            {
+                var currentDescription = await _context.Profiles
+                    .AsNoTracking()
+                    .Where(p => p.UserId == currentUserId)
+                    .Select(p => p.Description)
+                    .FirstOrDefaultAsync();
+
+                var currentBirthday = await _context.Users
+                    .AsNoTracking()
+                    .Where(x => x.Id == currentUserId)
+                    .Select(x => (DateOnly?)x.Birthday)
+                    .FirstOrDefaultAsync();
+
+                var currentInterests = await _context.UserInterests
+                    .AsNoTracking()
+                    .Where(ui => ui.User.Id == currentUserId)
+                    .Select(ui => new CompatibilityInterest(ui.Interest.Name, ui.Interest.Group))
+                    .ToListAsync();
+
+                compatibility = CompatibilityCalculator.Calculate(
+                    currentInterests,
+                    interests.Select(i => new CompatibilityInterest(i.Name, i.Group)).ToList(),
+                    currentDescription,
+                    profile?.Description,
+                    currentBirthday,
+                    user.Birthday);
+            }
+
             var result = new
             {
                 user.Id,
@@ -126,7 +157,8 @@ namespace LP.Server.Controllers
                 CityId = profile?.CityId,
                 CityName = cityName,
 
-                Interests = interests
+                Interests = interests,
+                Compatibility = compatibility
             };
 
             return Ok(result);

@@ -438,7 +438,9 @@ namespace LP.Server.Controllers
                         Weight = profile?.Weight ?? 0,
                         Description = profile?.Description ?? string.Empty,
                         Photos = photosN.Where(p => p.UserId == u.Id).Select(p => new { p.Id, p.Path }).ToList(),
-                        Interests = interestsN.Where(i => i.UserId == u.Id).Select(i => new { i.Id, i.Name, i.Path }).ToList()
+                        Interests = interestsN.Where(i => i.UserId == u.Id).Select(i => new { i.Id, i.Name, i.Path }).ToList(),
+                        // Без авторизации некого сравнивать с анкетой.
+                        Compatibility = (int?)null
                     };
                 }).ToList();
 
@@ -448,6 +450,16 @@ namespace LP.Server.Controllers
             var currentUserProfile = await _context.Profiles
                 .AsNoTracking()
                 .FirstOrDefaultAsync(p => p.UserId == userId);
+
+            var currentInterestRows = await _context.UserInterests
+                .AsNoTracking()
+                .Where(ui => ui.User.Id == userId)
+                .Select(ui => new { ui.Interest.Name, ui.Interest.Group })
+                .ToListAsync();
+
+            var currentInterests = currentInterestRows
+                .Select(i => new CompatibilityInterest(i.Name, i.Group))
+                .ToList();
 
             var hiddenIds = await _context.HiddenUserIds(userId).ToListAsync();
 
@@ -521,8 +533,21 @@ namespace LP.Server.Controllers
             var interests = await _context.UserInterests
                 .AsNoTracking()
                 .Where(ui => randomIds.Contains(ui.User.Id))
-                .Select(ui => new { UserId = ui.User.Id, ui.Interest.Id, ui.Interest.Name, ui.Interest.Path })
+                .Select(ui => new
+                {
+                    UserId = ui.User.Id,
+                    ui.Interest.Id,
+                    ui.Interest.Name,
+                    ui.Interest.Path,
+                    ui.Interest.Group
+                })
                 .ToListAsync();
+
+            var targetInterests = interests
+                .GroupBy(i => i.UserId)
+                .ToDictionary(
+                    g => g.Key,
+                    g => g.Select(i => new CompatibilityInterest(i.Name, i.Group)).ToList());
 
             var result = userData.Select(u =>
             {
@@ -544,7 +569,14 @@ namespace LP.Server.Controllers
                     Weight = profile?.Weight ?? 0,
                     Description = profile?.Description ?? string.Empty,
                     Photos = photos.Where(p => p.UserId == u.Id).Select(p => new { p.Id, p.Path }).ToList(),
-                    Interests = interests.Where(i => i.UserId == u.Id).Select(i => new { i.Id, i.Name, i.Path }).ToList()
+                    Interests = interests.Where(i => i.UserId == u.Id).Select(i => new { i.Id, i.Name, i.Path }).ToList(),
+                    Compatibility = CompatibilityCalculator.Calculate(
+                        currentInterests,
+                        targetInterests.TryGetValue(u.Id, out var ui) ? ui : [],
+                        currentUserProfile?.Description,
+                        profile?.Description,
+                        user.Birthday,
+                        u.Birthday)
                 };
             }).ToList();
 

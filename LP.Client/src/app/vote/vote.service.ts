@@ -92,6 +92,7 @@ export class ProfileService {
             sex: p.sex ?? p.Sex ?? null,
             description: p.description || '',
             zodiac: getZodiacSign(p.birthday),
+            compatibility: p.compatibility ?? null,
             photoUrls: p.photos?.map((photo: any) => ({
               id: photo.id,
               path: `${this.baseUrl}/Photos/image/${photo.id}`
@@ -140,7 +141,8 @@ export class ProfileService {
             weight: response.weight,
             interests: response.interests,
             description: response.description,
-            zodiac: getZodiacSign(response.birthday)
+            zodiac: getZodiacSign(response.birthday),
+            compatibility: response.compatibility ?? null
             //bio: '',
             //distance: '',
             // Остальные поля могут быть пустыми для публичного профиля

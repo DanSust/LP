@@ -172,8 +172,18 @@
         <div class="profile-details">
           @if (hasProfileDetails(profile)) {
           <!-- Быстрые факты -->
-          @if (profile.city || profile.height || profile.weight || profile.zodiac) {
+          @if (profile.compatibility != null && !isSelfPreview()
+            || profile.city || profile.height || profile.weight || profile.zodiac) {
           <div class="facts-grid">
+            @if (profile.compatibility != null && !isSelfPreview()) {
+            <div class="fact" title="Совместимость по интересам, рассказу о себе">
+              <span class="fact-icon material-symbols-outlined">favorite</span>
+              <span class="fact-text">
+                <span class="fact-label">Совместимость</span>
+                <span class="fact-value">{{ profile.compatibility }}%</span>
+              </span>
+            </div>
+            }
             @if (profile.city) {
             <div class="fact">
               <span class="fact-icon material-symbols-outlined">location_on</span>

@@ -12,6 +12,7 @@ export interface Profile {
   zodiac?: string;
   sex?: boolean | null;
   hasMutualLike?: boolean;
+  compatibility?: number | null;
   photoUrls?: { id: string; path: string }[]; // Массив объектов
   interests?: { id: string; name: string; path: string }[];  // Массив объектов  
 }
