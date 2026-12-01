@@ -15,6 +15,22 @@
       "^/profiles-sitemap.xml": "/Profiles/sitemap.xml"
     }
   },
+  "/journal-sitemap.xml": {
+    "target": "https://127.0.0.1:7010",
+    "secure": false,
+    "changeOrigin": true,
+    "pathRewrite": {
+      "^/journal-sitemap.xml": "/Journal/sitemap.xml"
+    }
+  },
+  "/journal/sitemap.xml": {
+    "target": "https://127.0.0.1:7010",
+    "secure": false,
+    "changeOrigin": true,
+    "pathRewrite": {
+      "^/journal/sitemap.xml": "/Journal/sitemap.xml"
+    }
+  },
   "/chat": {
     "target": "https://127.0.0.1:5000",
     "secure": false,

@@ -14,6 +14,20 @@ export default {
     secure: false,
     rewrite: () => '/Profiles/sitemap.xml'
   },
+  // Sitemap журнала: каноничный путь из robots.txt и альтернативный вложенный.
+  // Оба ведут к /Journal/sitemap.xml на LP.Server (не к LP.Journal).
+  '/journal-sitemap.xml': {
+    target: 'https://127.0.0.1:7010',
+    changeOrigin: true,
+    secure: false,
+    rewrite: () => '/Journal/sitemap.xml'
+  },
+  '/journal/sitemap.xml': {
+    target: 'https://127.0.0.1:7010',
+    changeOrigin: true,
+    secure: false,
+    rewrite: () => '/Journal/sitemap.xml'
+  },
   '/journal-api': {
     target: 'https://127.0.0.1:7020',
     changeOrigin: true,

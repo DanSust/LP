@@ -97,35 +97,47 @@
           }
         </div>
 
-        <aside class="article-aside">
-          <h2>Когда и где</h2>
-          <dl>
-            <dt>Начало</dt>
-            <dd>{{ event.startsAt | date: 'd MMMM yyyy, HH:mm' }}</dd>
+        <div class="article-sidebar">
+          <aside class="article-aside">
+            <h2>Когда и где</h2>
+            <dl>
+              <dt>Начало</dt>
+              <dd>{{ event.startsAt | date: 'd MMMM yyyy, HH:mm' }}</dd>
 
-            @if (event.endsAt) {
-              <dt>Окончание</dt>
-              <dd>{{ event.endsAt | date: 'd MMMM yyyy, HH:mm' }}</dd>
-            }
+              @if (event.endsAt) {
+                <dt>Окончание</dt>
+                <dd>{{ event.endsAt | date: 'd MMMM yyyy, HH:mm' }}</dd>
+              }
 
-            @if (event.city) {
-              <dt>Город</dt>
-              <dd>{{ event.city }}</dd>
-            }
+              @if (event.city) {
+                <dt>Город</dt>
+                <dd>{{ event.city }}</dd>
+              }
 
-            @if (event.venue) {
-              <dt>Место</dt>
-              <dd>{{ event.venue }}</dd>
-            }
+              @if (event.venue) {
+                <dt>Место</dt>
+                <dd>{{ event.venue }}</dd>
+              }
 
-            @if (event.address) {
-              <dt>Адрес</dt>
-              <dd>{{ event.address }}</dd>
-            }
-          </dl>
+              @if (event.address) {
+                <dt>Адрес</dt>
+                <dd>{{ event.address }}</dd>
+              }
+            </dl>
 
-          <a routerLink="/events" class="btn-ghost">Все события</a>
-        </aside>
+            <a routerLink="/events" class="btn-ghost">Все события</a>
+          </aside>
+
+          <aside class="article-aside">
+            <h2>Читайте также</h2>
+            <p class="aside-text">
+              Разборы, городские подборки и материалы о знакомствах без клише.
+              Каждый текст проверен редакцией, источник указан.
+            </p>
+            <a routerLink="/journal" class="btn-ghost">Смотреть журнал</a>
+            <a routerLink="/events" class="aside-link">Все события</a>
+          </aside>
+        </div>
       </div>
     </article>
   }

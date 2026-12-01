@@ -17,14 +17,17 @@
         <button type="button" class="btn-primary" (click)="retry()">Попробовать снова</button>
       </div>
     } @else if (events.length === 0) {
-      <div class="state">
+      <aside class="article-aside">
         <mat-icon>event_busy</mat-icon>
         <h2>Пока нет предстоящих событий</h2>
-        <p>
-          Мы публикуем только проверенные мероприятия от реальных организаторов.
-          Загляните позже.
+        <h2>Читайте также</h2>
+        <p class="aside-text">
+          Разборы, городские подборки и материалы о знакомствах без клише.
+          Каждый текст проверен редакцией, источник указан.
         </p>
-      </div>
+        <a routerLink="/journal" class="btn-ghost">Смотреть журнал</a>
+        <a routerLink="/events" class="aside-link">Все события</a>
+      </aside>
     } @else {
       <div class="events-grid">
         @for (event of events; track event.id) {

@@ -342,19 +342,7 @@ export class AdminJournalComponent implements OnInit, OnDestroy {
       });
   }
 
-  async deleteSource(source: JournalSourceDto): Promise<void> {
-    const confirmed = await this.confirmDialog.confirm({
-      title: 'Удалить источник?',
-      message: `Источник «${source.name}» будет удалён. Черновики останутся в журнале.`,
-      confirmText: 'Удалить',
-      cancelText: 'Отмена',
-      tone: 'danger',
-      icon: 'trash'
-    });
-    if (!confirmed) {
-      return;
-    }
-
+  deleteSource(source: JournalSourceDto): void {
     this.busyId = source.id;
     this.error = null;
     this.notice = null;
@@ -723,19 +711,7 @@ export class AdminJournalComponent implements OnInit, OnDestroy {
       });
   }
 
-  async deleteItem(item: AdminNewsDto): Promise<void> {
-    const confirmed = await this.confirmDialog.confirm({
-      title: 'Удалить материал?',
-      message: `«${item.title}» будет удалён без возможности восстановления.`,
-      confirmText: 'Удалить',
-      cancelText: 'Отмена',
-      tone: 'danger',
-      icon: 'trash'
-    });
-    if (!confirmed) {
-      return;
-    }
-
+  deleteItem(item: AdminNewsDto): void {
     this.busyId = item.id;
     this.error = null;
     this.notice = null;
@@ -759,25 +735,12 @@ export class AdminJournalComponent implements OnInit, OnDestroy {
       });
   }
 
-  async deleteSelectedItems(): Promise<void> {
+  deleteSelectedItems(): void {
     if (this.isDeletingSelected || this.selectedCount === 0) {
       return;
     }
 
     const ids = [...this.selectedIds];
-    const confirmed = await this.confirmDialog.confirm({
-      title: 'Удалить выбранные материалы?',
-      message: `Будет удалено материалов: ${ids.length}. Опубликованные материалы тоже исчезнут с сайта.`,
-      details: ['Действие безвозвратно', 'Страницы исчезнут из sitemap'],
-      confirmText: 'Удалить',
-      cancelText: 'Отмена',
-      tone: 'danger',
-      icon: 'trash'
-    });
-    if (!confirmed) {
-      return;
-    }
-
     this.isDeletingSelected = true;
     this.error = null;
     this.notice = null;

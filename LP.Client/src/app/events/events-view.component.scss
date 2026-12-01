@@ -59,6 +59,62 @@ h1 {
   }
 }
 
+.article-aside {
+  width: min(100%, 420px);
+  margin: 0 auto;
+  padding: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.09);
+  text-align: left;
+
+  h2 {
+    margin: 0 0 16px;
+    color: #fff;
+    font-size: 1.05rem;
+  }
+}
+
+.aside-text {
+  margin: 0 0 16px;
+  color: rgba(255, 255, 255, 0.65);
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+
+.aside-link {
+  display: inline-block;
+  margin-top: 14px;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 0.88rem;
+  text-decoration: none;
+
+  &:hover {
+    color: #fff;
+    text-decoration: underline;
+  }
+}
+
+.btn-ghost {
+  display: inline-block;
+  width: 100%;
+  padding: 11px 22px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 50px;
+  background: transparent;
+  color: #fff;
+  font-size: 0.95rem;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.2s ease;
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.12);
+  }
+}
+
 .events-content {
   padding-top: 28px;
 }
