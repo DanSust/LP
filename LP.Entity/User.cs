@@ -22,7 +22,7 @@ namespace LP.Entity
         public DateTime? Created { get; set; } = null;
         public string? Provider { get; set; } = string.Empty;
         public string? ProviderId { get; set; } = string.Empty;
-        public string? Email { get; set; } = string.Empty;
+        public string? Email { get; set; }
         public DateTime? LastLogin { get; set; } = null;
         public DateTime? EventsSeen { get; set; } = null;
         public bool IsPaused { get; set; } = false;

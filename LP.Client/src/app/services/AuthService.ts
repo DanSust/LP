@@ -108,10 +108,9 @@ export class AuthService {
   }
 
   confirmEmail(token: string, email: string) {
-    this.http.get(this.baseUrl + `/confirm?token=${token}&email=${email}`).subscribe(
-      () => this.router.navigate(['/profile'])
+    return this.http.get(
+      `${this.baseUrl}/Email/confirm?token=${encodeURIComponent(token)}&email=${encodeURIComponent(email)}`
     );
-
   }
 
   socialLogin(provider: 'vk' | 'mailru', data: any): Observable<any> {

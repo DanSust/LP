@@ -27,7 +27,20 @@ namespace LP.Server.Controllers
         {
             try
             {
-                var user = await _context.Users.FirstOrDefaultAsync(u => u.Email == email);
+                var normalizedEmail = (email ?? string.Empty).Trim().ToLowerInvariant();
+                if (string.IsNullOrWhiteSpace(normalizedEmail))
+                    return BadRequest(new { message = "Укажите email" });
+
+                var takenByOther = await _context.Users.AnyAsync(u =>
+                    u.Id != UserId &&
+                    u.Email != null &&
+                    u.Email.ToLower() == normalizedEmail);
+
+                if (takenByOther)
+                    return BadRequest(new { message = "Этот email уже используется другим аккаунтом" });
+
+                var user = await _context.Users.FirstOrDefaultAsync(u =>
+                    u.Email != null && u.Email.ToLower() == normalizedEmail);
                 if (user == null)
                     return BadRequest(new { message = "Пользователь не найден" });
 
@@ -40,8 +53,9 @@ namespace LP.Server.Controllers
                 };
                 await _context.SaveChangesAsync();
 
-                var confirmationLink = $"https://made4love.ru/api/Email/confirm?email={email}&token={token}";
-                await _service.SendConfirmationEmailAsync(email, confirmationLink);
+                var storedEmail = user.Email ?? normalizedEmail;
+                var confirmationLink = $"https://made4love.ru/api/Email/confirm?email={Uri.EscapeDataString(storedEmail)}&token={token}";
+                await _service.SendConfirmationEmailAsync(storedEmail, confirmationLink);
 
                 return Ok(new { message = "Письмо для подтверждения email отправлено" });
             }

@@ -180,7 +180,8 @@ namespace LP.Server.Controllers
                     x.Sex,
                     x.IsPaused,
                     x.Provider,
-                    x.Birthday
+                    x.Birthday,
+                    HasPassword = x.PasswordHash != null && x.PasswordHash.Length > 0
                 })
                 .FirstOrDefaultAsync();
 
@@ -258,6 +259,7 @@ namespace LP.Server.Controllers
                 Sex = user.Sex,
                 IsPaused = user.IsPaused,
                 Provider = user.Provider,
+                RequiresEmail = user.HasPassword,
                 IsConfirmed = isConfirmed,
                 Birthday = birthday,
                 Description = profile.Description,
@@ -428,7 +430,50 @@ namespace LP.Server.Controllers
             
             if (user != null)
             {
-                user.Email = model.GetProperty("Email").ToString();
+                var email = model.TryGetProperty("Email", out var emailProp)
+                    && emailProp.ValueKind == JsonValueKind.String
+                        ? emailProp.GetString()
+                        : null;
+                email = string.IsNullOrWhiteSpace(email) ? null : email.Trim();
+
+                // Для аккаунта с паролем email — это логин. Если его удалить,
+                // пользователь не сможет войти и восстановить пароль.
+                if (email is null && user.PasswordHash is { Length: > 0 })
+                {
+                    return BadRequest(new ResponseDto
+                    {
+                        Result = false,
+                        Message = "Email нельзя удалить: он используется для входа в аккаунт"
+                    });
+                }
+
+                if (email is not null)
+                {
+                    var normalizedEmail = email.ToLowerInvariant();
+                    var emailTaken = await _context.Users.AnyAsync(u =>
+                        u.Id != UserId &&
+                        u.Email != null &&
+                        u.Email.ToLower() == normalizedEmail);
+
+                    if (emailTaken)
+                    {
+                        return Conflict(new ResponseDto
+                        {
+                            Result = false,
+                            Message = "Этот email уже используется другим аккаунтом"
+                        });
+                    }
+                }
+
+                // При смене email старое подтверждение больше недействительно.
+                if (!string.Equals(user.Email, email, StringComparison.OrdinalIgnoreCase))
+                {
+                    await _context.EmailConfirmations
+                        .Where(ec => ec.UserId == UserId)
+                        .ExecuteDeleteAsync();
+                }
+
+                user.Email = email;
                 user.Caption = model.GetProperty("Caption").ToString();
                 user.Sex = model.GetProperty("Sex").ToString().ToBool();
                 user.Birthday = DateOnly.FromDateTime(model.GetProperty("Birthday").GetDateTime());

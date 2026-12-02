@@ -1,12 +1,18 @@
 import { AfterViewInit, Component, Inject, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule } from '@angular/forms';
-import { FormBuilder, FormGroup, Validators } from '@angular/forms';
+import { AbstractControl, FormBuilder, FormGroup, ValidationErrors, ValidatorFn, Validators } from '@angular/forms';
 import { AuthService } from './../services/AuthService';
 import { TelegrmaComponent } from './Telegram/telegram.component';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { API_BASE_URL } from '../app.config';
 import { ToastService } from '../common/toast.service';
+
+const passwordMatchValidator: ValidatorFn = (control: AbstractControl): ValidationErrors | null => {
+  const password = control.get('password')?.value;
+  const confirmPassword = control.get('confirmPassword')?.value;
+  return !confirmPassword || password === confirmPassword ? null : { passwordMismatch: true };
+};
 
 declare global {
   interface Window {
@@ -46,7 +52,8 @@ export class AuthComponent implements AfterViewInit, OnInit, OnDestroy {
     private fb: FormBuilder,
     private authService: AuthService,
     private toast: ToastService,
-    private router: Router
+    private router: Router,
+    private route: ActivatedRoute
   ) {
     // Создаем формы в конструкторе - это гарантирует их инициализацию
     this.loginForm = this.fb.group({
@@ -59,7 +66,7 @@ export class AuthComponent implements AfterViewInit, OnInit, OnDestroy {
       password: ['', [Validators.required, Validators.minLength(6)]],
       confirmPassword: ['', Validators.required],
       acceptTerms: [false, Validators.requiredTrue]
-    });
+    }, { validators: passwordMatchValidator });
 
     this.forgotPasswordForm = this.fb.group({
       email: ['', [Validators.required, Validators.email]]
@@ -68,6 +75,9 @@ export class AuthComponent implements AfterViewInit, OnInit, OnDestroy {
 
   ngOnInit(): void {
     void this.loadVKScript();
+    if (this.route.snapshot.queryParamMap.has('confirmed')) {
+      this.toast.success('Email подтверждён. Теперь войдите в аккаунт.');
+    }
     if (window.location.hash.includes('tgAuthResult=')) {
       this.checkTelegramHash();
     }
@@ -265,6 +275,9 @@ export class AuthComponent implements AfterViewInit, OnInit, OnDestroy {
 
   switchTab(tab: 'login' | 'register' | 'forgot'): void {
     this.activeTab = tab;
+    if (tab === 'register') {
+      this.trackRegistrationGoal('registration_start');
+    }
     if (tab === 'forgot') {
       const email = this.loginForm.get('email')?.value || '';
       this.forgotPasswordForm.patchValue({ email });
@@ -317,39 +330,40 @@ export class AuthComponent implements AfterViewInit, OnInit, OnDestroy {
     if (this.registerForm.valid) {
       this.isLoading = true;
       this.registerErrorMessage = null;
+      this.trackRegistrationGoal('registration_submit');
       const { email, password } = this.registerForm.value;
-      this.authService.register(email, password).subscribe({
+      this.authService.register(email.trim(), password).subscribe({
         next: (response: any) => {
-          console.log(response);
-          if (response.success) {
-            this.loginForm.patchValue({
-              email: email,
-              password: password
-            });
-            this.toast.success('Аккаунт создан! Выполняем вход...');
-            this.authService.login(email, password, '/vote').subscribe({
-              next: () => {
-                // login() перенаправит в /vote
-              },
-              error: (error) => {
-                this.isLoading = false;
-                console.error('Ошибка входа после регистрации:', error);
-                this.switchTab('login');
-                this.toast.info('Аккаунт создан. Теперь войдите с указанными email и паролем.');
-              }
-            });
+          this.isLoading = false;
+          if (response.success ?? response.Success) {
+            this.registerErrorMessage = null;
+            this.trackRegistrationGoal('registration_created');
+            this.toast.success(response.message || 'Аккаунт создан. Проверьте почту и подтвердите email.');
+            this.switchTab('login');
           } else {
-            this.isLoading = false;
-            this.toast.error(response.message);
-            this.registerErrorMessage = response.message;
+            const message = response.message || 'Не удалось создать аккаунт. Проверьте введённые данные.';
+            this.toast.error(message);
+            this.registerErrorMessage = message;
           }
         },
         error: (error) => {
           this.isLoading = false;
           console.error('Ошибка регистрации:', error);
-          this.toast.error('Не удалось завершить регистрацию. Попробуйте ещё раз.');
+          this.trackRegistrationGoal(error?.error?.accountCreated ? 'registration_email_failed' : 'registration_failed');
+          const message = error?.error?.message || 'Не удалось завершить регистрацию. Попробуйте ещё раз.';
+          this.toast.error(message);
+          if (error?.error?.accountCreated) {
+            this.registerErrorMessage = message;
+          }
         }
       });
+    }
+  }
+
+  private trackRegistrationGoal(goal: string): void {
+    const metrika = (window as any).ym;
+    if (typeof metrika === 'function') {
+      metrika(114378944, 'reachGoal', goal);
     }
   }
 

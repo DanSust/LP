@@ -20,6 +20,8 @@ public sealed class UserStore : IUserStore
 
     public async Task<User> GetOrCreateAsync(UserClaims claims, string provider)
     {
+        var email = string.IsNullOrWhiteSpace(claims.Email) ? null : claims.Email.Trim();
+
         // 1. Ищем по Provider + ProviderId
         var user = await _db.Users
             .IgnoreQueryFilters()
@@ -34,8 +36,8 @@ public sealed class UserStore : IUserStore
             // Обновляем данные
             user.LastLogin = DateTime.UtcNow;
 
-            if (!string.IsNullOrEmpty(claims.Email))
-                user.Email = claims.Email;
+            if (email is not null)
+                user.Email = email;
 
             if (!string.IsNullOrEmpty(claims.FullName))
                 user.Caption = claims.FullName;
@@ -45,10 +47,10 @@ public sealed class UserStore : IUserStore
         }
 
         // 2. Проверяем email для связывания аккаунтов
-        if (!string.IsNullOrEmpty(claims.Email))
+        if (email is not null)
         {
             var existingByEmail = await _db.Users
-                .FirstOrDefaultAsync(u => u.Email == claims.Email);
+                .FirstOrDefaultAsync(u => u.Email == email);
 
             if (existingByEmail is not null)
             {
@@ -73,7 +75,7 @@ public sealed class UserStore : IUserStore
         user = new User
         {
             Id = Guid.NewGuid(),
-            Email = claims.Email,
+            Email = email,
             Username = username,
             Caption = string.IsNullOrEmpty(caption) ? "Пользователь" : caption,
             Provider = provider,

@@ -7,8 +7,13 @@
       <div class="email-nickname-row">
         <div>
           <mat-form-field>
-            <mat-label>{{ isConfirmed ? 'Email подтвержден' : 'Подтвердить почту' }}</mat-label>
-            <input matInput formControlName="Email" placeholder="eMail" required>
+            <mat-label>{{ emailRequired ? 'Email (нужен для входа)' : (isConfirmed ? 'Email подтвержден' : 'Email (необязательно)') }}</mat-label>
+            <input matInput formControlName="Email" placeholder="eMail">
+            @if (emailRequired) {
+              <mat-error *ngIf="form.get('Email')?.hasError('required')">
+                Email нужен для входа в аккаунт
+              </mat-error>
+            }
             <button mat-icon-button
                     matSuffix
                     (click)="$event.stopPropagation(); onEmailClick()"
@@ -23,9 +28,6 @@
               <mat-icon>mark_email_read</mat-icon>
               }
             </button>
-            <mat-error *ngIf="form.get('Email')?.hasError('required')">
-              заполните это поле
-            </mat-error>
           </mat-form-field>
         </div>
         <div>

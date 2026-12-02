@@ -142,7 +142,7 @@ namespace LP.Server.Controllers
                 return StatusCode(StatusCodes.Status429TooManyRequests, new { message = "Слишком много попыток входа. Попробуйте позже." });
             }
 
-            var response = await _service.Authenticate(model.Username, model.Password);
+            var response = await _service.Authenticate(email, model.Password);
             if (response == null)
             {
                 var current = _cache.TryGetValue<LoginAttemptInfo>(cacheKey, out var existing) ? existing : null;
@@ -164,7 +164,7 @@ namespace LP.Server.Controllers
             var claims = new[]
             {
                 new Claim(ClaimTypes.NameIdentifier, response.UserId.ToString()),
-                new Claim(ClaimTypes.Email, response.Email),
+                new Claim(ClaimTypes.Email, response.Email ?? string.Empty),
                 new Claim("Caption", "")
             };
             var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
@@ -199,7 +199,11 @@ namespace LP.Server.Controllers
         {
             try
             {
-                var user = await _service.RegisterAsync(model.Username, model.Password);
+                var email = model.Username?.Trim().ToLowerInvariant();
+                if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(model.Password))
+                    return BadRequest(new { success = false, message = "Укажите email и пароль." });
+
+                var user = await _service.RegisterAsync(email, model.Password);
 
                 var confirmation = new EmailConfirmation
                 {
@@ -212,13 +216,21 @@ namespace LP.Server.Controllers
                 await _context.SaveChangesAsync();
 
                 // Отправляем письмо
-                var confirmationLink = $"/confirm?token={confirmation.ConfirmationToken}&email={user.Email}";
+                var siteBaseUrl = _config["Events:SiteBaseUrl"] ?? "https://made4love.ru";
+                var confirmationLink = $"{siteBaseUrl.TrimEnd('/')}/confirm?token={Uri.EscapeDataString(confirmation.ConfirmationToken)}&email={Uri.EscapeDataString(user.Email ?? email)}";
                 try
                 {
-                    await _emailService.SendConfirmationEmailAsync(user.Email, confirmationLink);
+                    await _emailService.SendConfirmationEmailAsync(user.Email ?? email, confirmationLink);
                 }
                 catch (Exception ex)
                 {
+                    Console.WriteLine($"Registration confirmation email error for user {user.UserId}: {ex.Message}");
+                    return StatusCode(StatusCodes.Status503ServiceUnavailable, new
+                    {
+                        success = false,
+                        accountCreated = true,
+                        message = "Аккаунт создан, но письмо подтверждения не отправлено. Свяжитесь с поддержкой, чтобы завершить регистрацию."
+                    });
                 }
 
                 return Ok(new

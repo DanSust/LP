@@ -137,6 +137,9 @@
                formControlName="confirmPassword"
                placeholder="Повторите пароль"
                [class.error]="confirmPassword?.touched && confirmPassword?.invalid">
+        <div class="error-message" *ngIf="confirmPassword?.touched && registerForm.errors?.['passwordMismatch']">
+          Пароли не совпадают
+        </div>
       </div>
 
       <div class="form-group checkbox-group">
@@ -154,6 +157,10 @@
         <div class="error-message" *ngIf="acceptTerms?.touched && acceptTerms?.errors?.['required']">
           Необходимо принять условия для продолжения
         </div>
+      </div>
+
+      <div class="error-message" *ngIf="registerErrorMessage">
+        {{ registerErrorMessage }}
       </div>
 
       <button type="submit"

@@ -22,7 +22,7 @@ namespace LP.Server.Services
     { 
         public string Token { get; set; } = string.Empty;
         public Guid UserId { get; set; }
-        public string Email { get; set; } = string.Empty;
+        public string? Email { get; set; }
     }
 
     public class AuthService : IAuthService
@@ -88,9 +88,14 @@ namespace LP.Server.Services
 
         public async Task<AuthResponse> RegisterAsync(string email, string password)
         {
-            // Проверяем, существует ли пользователь
-            if (await _context.Users.AnyAsync(u => u.Email == email))
-                throw new Exception("Пользователь уже существует");
+            // Проверяем, существует ли пользователь с таким email.
+            // Сравниваем без учёта регистра: в базе могут быть email из VK/Google в исходном виде.
+            var normalizedEmail = email.Trim().ToLowerInvariant();
+            if (await _context.Users.AnyAsync(u =>
+                    u.Email != null && u.Email.ToLower() == normalizedEmail))
+            {
+                throw new Exception("Пользователь с таким email уже существует");
+            }
 
             // Генерируем соль и хешируем пароль
             var _hash = _md5.ComputeHash(Encoding.ASCII.GetBytes(password));
@@ -98,7 +103,7 @@ namespace LP.Server.Services
             var user = new User
             {
                 Id = Guid.NewGuid(),
-                Email = email,
+                Email = normalizedEmail,
                 PasswordHash = _hash,
                 Created = DateTime.UtcNow
             };

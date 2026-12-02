@@ -94,6 +94,8 @@ export class UserProfile extends BaseComponent {
   response: string = "";
   provider: string = "google";
   isConfirmed = false;
+  /** true, если email используется как логин (аккаунт с паролем). */
+  emailRequired = false;
   currentStep = 3;
 
   /** Свой userId — нужен для ссылки «Как меня видят другие». */
@@ -140,7 +142,7 @@ export class UserProfile extends BaseComponent {
     super();
     //console.log(base);
     this.form = this.fb.group({
-      Email: ['', Validators.required],
+      Email: ['', [Validators.email]],
       Caption: ['', Validators.required],
       Sex: '0',
       IsActive: true,
@@ -294,9 +296,11 @@ export class UserProfile extends BaseComponent {
 
     this.provider = userInfo.provider;
     this.isConfirmed = userInfo.isConfirmed;
+    this.emailRequired = !!userInfo.requiresEmail;
+    this.applyEmailValidators();
 
     this.form.patchValue({
-      Email: userInfo.email,
+      Email: userInfo.email || '',
       Caption: userInfo.caption,
       Sex: userInfo.sex ? '1' : '0',
       IsActive: !userInfo.isPaused,
@@ -355,6 +359,16 @@ export class UserProfile extends BaseComponent {
 
   displayCityFn(city: TownDTO | string | null): string {
     return typeof city === 'string' ? city : city?.name || '';
+  }
+
+  private applyEmailValidators(): void {
+    const emailControl = this.form.get('Email');
+    if (!emailControl) return;
+
+    emailControl.setValidators(
+      this.emailRequired ? [Validators.required, Validators.email] : [Validators.email]
+    );
+    emailControl.updateValueAndValidity({ emitEvent: false });
   }
 
   onEmailClick(): void {
@@ -612,11 +626,12 @@ export class UserProfile extends BaseComponent {
       }));
 
     const value = this.form.value;
+    const email = (value.Email || '').trim();
     const selectedTown = townName && typeof townName === 'object' && townName.id ? townName : null;
 
     this.isSaving = true;
     this.http.post<any>(this.base + '/Users/save', {
-      Email: value.Email,
+      Email: email || null,
       Caption: value.Caption,
       Sex: value.Sex,
       IsActive: value.IsActive,
@@ -645,7 +660,8 @@ export class UserProfile extends BaseComponent {
         },
         error: (error) => {
           console.error('POST request failed:', error);
-          this.toast.show('Не удалось сохранить профиль');
+          const message = error?.error?.message || 'Не удалось сохранить профиль';
+          this.toast.error(message);
           this.isSaving = false;
         }
       });
