@@ -1031,3 +1031,24 @@
     color: var(--text-hint);
     background: linear-gradient(to bottom, var(--gradient-top) 0%, var(--gradient-bottom) 100%);
   }
+
+.unavailable-profile {
+  flex-direction: column;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;  
+  background: linear-gradient(to bottom, var(--gradient-top) 0%, var(--gradient-bottom) 100%);
+  color: var(--text-hint);
+
+  mat-icon {
+    width: 64px;
+    height: 64px;
+    font-size: 64px;
+    opacity: 0.7;
+  }
+
+  span {
+    font-size: 18px;
+    font-weight: 500;
+  }
+}

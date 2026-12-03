@@ -48,7 +48,7 @@
   <!-- === ТЕКУЩИЙ ПРОФИЛЬ (активный для свайпа) === -->
   @if (profiles()[0]; as profile) {
   <!-- Кнопки -->
-
+  @if (!profile.isUnavailable) {
   <div class="card-actions" [class.hidden]="isFullscreen() || isSelfPreview()" [class.unregistered]="!userId">
     <button class="action-btn dislike-btn"
             (click)="onDislikeClick(); $event.stopPropagation()"
@@ -72,7 +72,9 @@
       
     </button>
     @if (cameFromSearch() && !isFullscreen()) {
-    <button class="action-btn back-btn" (click)="goBackToSearch()" title="Вернуться к поиску">
+    <button class="action-btn back-btn"
+            (click)="goBackToSearch()"
+            title="Вернуться к поиску">
       <mat-icon>reply</mat-icon>
     </button>
     }
@@ -89,6 +91,7 @@
       <span class="material-symbols-outlined" style="font-size: 32px;">badge</span>
     </button>-->
   </div>
+  }
   @if (isSelfPreview() && !isFullscreen()) {
   <div class="self-preview-bar">
     <span>Так вашу анкету видят другие</span>
@@ -115,29 +118,36 @@
         </button>
         } @else {
         <!-- РЕЙТИНГ ЗДЕСЬ (перед городом) -->
+        @if (!profile.isUnavailable) {
         <div class="detail-item rating-item">
           <app-rating [profileId]="profile.id" size="medium"></app-rating>
         </div>
+        }
 
         <!-- ИМЯ И ВОЗРАСТ В ПРАВОМ ВЕРХНЕМ УГЛУ -->
         @if (overlayTheme() || !(profile.photoUrls && profile.photoUrls.length > 0)) {
-        <div class="profile-header-overlay" [ngClass]="overlayThemeClass || 'photo-icon--light'">
-          <h3>{{ profile.name }}, {{ profile.age }}</h3>
-          <!--@if (profile.sex !== null && profile.sex !== undefined) {
-          <div class="profile-sex">Пол: {{ profile.sex ? 'Женский' : 'Мужской' }}</div>
-          }-->
+        <div class="profile-header-overlay"
+             [ngClass]="overlayThemeClass || 'photo-icon--light'">
+          <h3>{{ profile.name }}</h3>
         </div>
         }
         }
-        @if (profile.photoUrls && profile.photoUrls.length > 0) {
-        <img [src]="profile.photoUrls[currentPhotoIndex()].path"
-             [alt]="profile.name"
-             decoding="async"
-             class="card-photo"
-             (load)="onImageLoad($event)" />
-        } @else {
-        <div class="no-photo">Нет фото</div>
-        }
+        
+
+  @if (profile.photoUrls && profile.photoUrls.length > 0) {
+  <img [src]="profile.photoUrls[currentPhotoIndex()].path"
+       [alt]="profile.name"
+       decoding="async"
+       class="card-photo"
+       (load)="onImageLoad($event)" />
+  } @else if (profile.isUnavailable) {
+  <div class="no-photo unavailable-profile">
+    <mat-icon>person_off</mat-icon>
+    <span>Профиль недоступен</span>
+  </div>
+  } @else {
+  <div class="no-photo">Нет фото</div>
+}
 
         <!-- Стрелки -->
         @if (profile.photoUrls && profile.photoUrls.length > 1) {

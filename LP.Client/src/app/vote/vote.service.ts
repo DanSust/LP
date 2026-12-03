@@ -160,6 +160,16 @@ export class ProfileService {
         },
         error: (error) => {
           console.error('Failed to load profile:', error);
+
+          this.profiles.set([{
+            id,
+            name: 'Ошибка',
+            description: 'Пользователь не найден или профиль был удалён.',
+            isUnavailable: true,
+            photoUrls: [],
+            interests: []
+          }]);
+
           this.toast.error('Пользователь не найден');
           
         }

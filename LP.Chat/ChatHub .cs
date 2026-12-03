@@ -23,17 +23,35 @@ public class ChatHub : Hub
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly IHubContext<ChatHub> _hubContext;
 
+    private readonly TimeSpan _messageSendInterval;
+    private static readonly ConcurrentDictionary<(Guid UserId, Guid ChatId), DateTimeOffset>
+        _lastMessageSent = new();
+
     // ✅ ОТСЛЕЖИВАНИЕ ПОДКЛЮЧЕНИЙ
     private static readonly ConcurrentDictionary<string, ConnectionInfo> _connections = new();
     public record ConnectionInfo(Guid UserId, Guid ChatId, DateTime ConnectedAt, string ConnectionId);
 
-    public ChatHub(IMessageBuffer messageBuffer, IMessageCache? messageCache,
-        ILogger<ChatHub> logger, RedisConnection redis, 
+    // Остальные поля конструктора не удаляйте
+    public ChatHub(
+        IConfiguration config,
+        IMessageBuffer messageBuffer, IMessageCache? messageCache,
+        ILogger<ChatHub> logger, RedisConnection redis,
         IServiceProvider services,
         IServiceScopeFactory scopeFactory,
         IHubContext<ChatHub> hubContext,
         IUserPresenceService presenceService)
     {
+        var intervalSeconds = config.GetValue<int>(
+            "Chat:MessageSendIntervalSeconds",
+            30);
+
+        if (intervalSeconds <= 0)
+        {
+            intervalSeconds = 30;
+        }
+
+        _messageSendInterval = TimeSpan.FromSeconds(intervalSeconds);
+
         _messageBuffer = messageBuffer;
         _messageCache = messageCache;
         _logger = logger;
@@ -42,6 +60,36 @@ public class ChatHub : Hub
         _scopeFactory = scopeFactory;
         _hubContext = hubContext;
         _presenceService = presenceService;
+    }
+
+    private bool TryConsumeSendLimit(Guid userId, Guid chatId)
+    {
+        var key = (userId, chatId);
+        var now = DateTimeOffset.UtcNow;
+
+        while (true)
+        {
+            if (!_lastMessageSent.TryGetValue(key, out var previous))
+            {
+                if (_lastMessageSent.TryAdd(key, now))
+                    return true;
+
+                continue;
+            }
+
+            var elapsed = now - previous;
+            if (elapsed < _messageSendInterval)
+            {
+                var remaining = _messageSendInterval - elapsed;
+                var remainingSeconds = Math.Max(1, (int)Math.Ceiling(remaining.TotalSeconds));
+
+                throw new HubException(
+                    $"Подождите ещё {remainingSeconds} сек. перед отправкой следующего сообщения");
+            }
+
+            if (_lastMessageSent.TryUpdate(key, now, previous))
+                return true;
+        }
     }
 
     // ✅ ОТПРАВКА УВЕДОМЛЕНИЙ ОБ ИЗМЕНЕНИИ СТАТУСА
@@ -271,6 +319,7 @@ public class ChatHub : Hub
             }
         }
 
+        TryConsumeSendLimit(userId, chatId);
         await _messageBuffer.AddMessageAsync(message);
         if (_messageCache is not null)
         {

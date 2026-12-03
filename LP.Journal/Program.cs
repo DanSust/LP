@@ -55,4 +55,6 @@ app.MapGet("/health", () => Results.Ok(new
 
 app.MapControllers();
 
+Console.WriteLine("Journal service started.");
+
 app.Run();

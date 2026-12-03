@@ -13,6 +13,7 @@ export interface Profile {
   sex?: boolean | null;
   hasMutualLike?: boolean;
   compatibility?: number | null;
-  photoUrls?: { id: string; path: string }[]; // Массив объектов
-  interests?: { id: string; name: string; path: string }[];  // Массив объектов  
+  isUnavailable?: boolean;
+  photoUrls?: { id: string; path: string }[];
+  interests?: { id: string; name: string; path: string }[];
 }
