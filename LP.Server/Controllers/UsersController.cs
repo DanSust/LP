@@ -505,8 +505,20 @@ namespace LP.Server.Controllers
                 }
             }
 
-            var result = await _aiService.AnalyzeProfileAsync(sb.ToString(), ct);
-            return Ok(result);
+            if (!_aiService.IsEnabled)
+            {
+                return BadRequest(new { message = "AI отключён в настройках (AI:Enabled=false)." });
+            }
+
+            try
+            {
+                var result = await _aiService.AnalyzeProfileAsync(sb.ToString(), ct);
+                return Ok(result);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(StatusCodes.Status503ServiceUnavailable, new { message = "AI-сервис недоступен.", detail = ex.Message });
+            }
         }
 
         [HttpPost("login")]

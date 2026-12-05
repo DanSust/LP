@@ -11,10 +11,12 @@ public interface IDialogStartersService
 public sealed class DialogStartersService : IDialogStartersService
 {
     private readonly ApplicationContext _context;
+    private readonly LocalAIService _aiService;
 
-    public DialogStartersService(ApplicationContext context)
+    public DialogStartersService(ApplicationContext context, LocalAIService aiService)
     {
         _context = context;
+        _aiService = aiService;
     }
 
     public async Task<DialogStartersResponse> GetForUserAsync(Guid currentUserId, Guid targetUserId, CancellationToken ct = default)
@@ -27,7 +29,7 @@ public sealed class DialogStartersService : IDialogStartersService
         var users = await _context.Users
             .AsNoTracking()
             .Where(u => u.Id == targetUserId || u.Id == currentUserId)
-            .Select(u => new { u.Id, u.Caption, u.IsPaused, u.Sex })
+            .Select(u => new { u.Id, u.Caption, u.IsPaused, u.Sex, u.Birthday })
             .ToListAsync(ct);
 
         var target = users.FirstOrDefault(u => u.Id == targetUserId);
@@ -77,9 +79,120 @@ public sealed class DialogStartersService : IDialogStartersService
         var commonInterest = FindCommonInterest(currentInterests, targetInterests);
         var topInterest = targetInterests.FirstOrDefault();
         var descriptionTopic = ExtractDescriptionTopic(targetProfile?.Description);
-        var speaker = GenderVerb(current?.Sex);   // текущий пользователь (кто пишет)
-        var targetGender = GenderVerb(target.Sex); // собеседник (о ком/к кому обращаемся)
+        var speaker = GenderVerb(current?.Sex);
+        var targetGender = GenderVerb(target.Sex);
 
+        var standard = BuildStandardStarters(name, commonInterest, topInterest, targetQuestion, descriptionTopic, targetProfile?.Aim, speaker, targetGender);
+
+        if (_aiService.IsEnabled)
+        {
+            var aiStarters = await TryBuildAiStartersAsync(
+                name, current?.Sex, target.Sex, target.Birthday, targetProfile?.Aim,
+                targetProfile?.Description, targetInterests, currentInterests, targetQuestion, ct);
+
+            if (aiStarters.Count > 0)
+            {
+                return new DialogStartersResponse { Starters = aiStarters };
+            }
+        }
+
+        return new DialogStartersResponse { Starters = standard };
+    }
+
+    private async Task<List<DialogStarterDto>> TryBuildAiStartersAsync(
+        string? targetName,
+        bool? currentSex,
+        bool? targetSex,
+        DateOnly targetBirthday,
+        Aim? aim,
+        string? description,
+        IReadOnlyList<string> targetInterests,
+        IReadOnlyList<string> currentInterests,
+        string? targetQuestion,
+        CancellationToken ct)
+    {
+        var profileText = BuildProfileText(targetName, currentSex, targetSex, targetBirthday, aim, description, targetInterests, currentInterests, targetQuestion);
+        var aiTexts = await _aiService.GenerateDialogStartersAsync(profileText, ct);
+
+        var starters = aiTexts
+            .Where(t => !string.IsNullOrWhiteSpace(t))
+            .Select((text, index) => new DialogStarterDto
+            {
+                Id = $"ai-{index + 1}",
+                Hint = index switch
+                {
+                    0 => "По анкете",
+                    1 => "По интересам",
+                    _ => "Лёгкий старт"
+                },
+                Text = CleanStarterText(text)
+            })
+            .Where(s => !string.IsNullOrWhiteSpace(s.Text))
+            .Take(3)
+            .ToList();
+
+        return starters;
+    }
+
+    private static string BuildProfileText(
+        string? targetName,
+        bool? currentSex,
+        bool? targetSex,
+        DateOnly targetBirthday,
+        Aim? aim,
+        string? description,
+        IReadOnlyList<string> targetInterests,
+        IReadOnlyList<string> currentInterests,
+        string? targetQuestion)
+    {
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine($"Имя собеседника: {targetName ?? "не указано"}");
+        sb.AppendLine($"Пол собеседника: {SexLabel(targetSex)}");
+        sb.AppendLine($"Пол текущего пользователя: {SexLabel(currentSex)}");
+
+        if (targetBirthday != default)
+        {
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var age = today.Year - targetBirthday.Year;
+            if (targetBirthday > today.AddYears(-age)) age--;
+            sb.AppendLine($"Возраст собеседника: {age}");
+        }
+
+        sb.AppendLine($"Цель знакомства: {AimLabel(aim)}");
+
+        if (targetInterests.Count > 0)
+            sb.AppendLine("Интересы собеседника: " + string.Join(", ", targetInterests.Take(10)));
+
+        if (currentInterests.Count > 0)
+            sb.AppendLine("Интересы текущего пользователя: " + string.Join(", ", currentInterests.Take(10)));
+
+        var common = FindCommonInterest(currentInterests, targetInterests);
+        if (!string.IsNullOrWhiteSpace(common))
+            sb.AppendLine("Общий интерес: " + common);
+
+        if (!string.IsNullOrWhiteSpace(targetQuestion))
+            sb.AppendLine("Вопрос из анкеты собеседника: " + CleanQuestion(targetQuestion));
+
+        if (!string.IsNullOrWhiteSpace(description))
+        {
+            var safeDescription = description.Trim();
+            if (safeDescription.Length > 500) safeDescription = safeDescription[..500].TrimEnd() + "…";
+            sb.AppendLine("О себе (анкета собеседника): " + safeDescription);
+        }
+
+        return sb.ToString();
+    }
+
+    private static List<DialogStarterDto> BuildStandardStarters(
+        string? name,
+        string? commonInterest,
+        string? topInterest,
+        string? targetQuestion,
+        string? descriptionTopic,
+        Aim? aim,
+        GenderForms speaker,
+        GenderForms targetGender)
+    {
         var starters = new List<DialogStarterDto>();
 
         if (!string.IsNullOrWhiteSpace(commonInterest))
@@ -98,7 +211,7 @@ public sealed class DialogStartersService : IDialogStartersService
             {
                 Id = "question",
                 Hint = "Вопрос из анкеты",
-                Text = $"{speaker.Saw} у тебя в анкете вопрос: \"{CleanQuestion(targetQuestion)}\". Интересно, какой у тебя ответ?"
+                Text = $"{speaker.Saw} у тебя в анкете вопрос: \"{CleanQuestion(targetQuestion!)}\". Интересно, какой у тебя ответ?"
             });
         }
 
@@ -126,7 +239,7 @@ public sealed class DialogStartersService : IDialogStartersService
         {
             Id = "aim",
             Hint = "Про знакомство",
-            Text = BuildAimStarter(targetProfile?.Aim)
+            Text = BuildAimStarter(aim)
         });
 
         starters.Add(new DialogStarterDto
@@ -143,12 +256,7 @@ public sealed class DialogStartersService : IDialogStartersService
             .Take(3)
             .ToList();
 
-        if (unique.Count == 0)
-        {
-            unique = Fallback(name);
-        }
-
-        return new DialogStartersResponse { Starters = unique };
+        return unique.Count > 0 ? unique : Fallback(name);
     }
 
     private static List<DialogStarterDto> Fallback(string? name)
@@ -221,6 +329,13 @@ public sealed class DialogStartersService : IDialogStartersService
         return q;
     }
 
+    private static string CleanStarterText(string text)
+    {
+        var t = text.Trim().Trim('"', '\'', '«', '»');
+        if (t.Length > 280) t = t[..280].TrimEnd() + "…";
+        return t;
+    }
+
     private static string? NormalizeName(string? name)
     {
         if (string.IsNullOrWhiteSpace(name)) return null;
@@ -240,9 +355,6 @@ public sealed class DialogStartersService : IDialogStartersService
         return (value ?? string.Empty).Trim().ToLowerInvariant();
     }
 
-    /// <summary>
-    /// Формы глаголов по полу. Sex: true = женщина, false = мужчина, null = неизвестно.
-    /// </summary>
     private static GenderForms GenderVerb(bool? sex)
     {
         return sex switch
@@ -252,6 +364,21 @@ public sealed class DialogStartersService : IDialogStartersService
             _ => new GenderForms("Заметил(а)", "Увидел(а)", "пришёл(ла)")
         };
     }
+
+    private static string SexLabel(bool? sex) => sex switch
+    {
+        true => "женщина",
+        false => "мужчина",
+        _ => "не указан"
+    };
+
+    private static string AimLabel(Aim? aim) => aim switch
+    {
+        Aim.aimSerios => "серьёзные отношения",
+        Aim.aimFree => "общение без обязательств",
+        Aim.aimLater => "пока присматривается",
+        _ => "не указано"
+    };
 
     private sealed record GenderForms(string Noticed, string Saw, string Came);
 }
