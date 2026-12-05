@@ -1,5 +1,4 @@
-﻿using Azure;
-using System.Text.Json;
+﻿using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace LP.Server.Services
@@ -7,19 +6,20 @@ namespace LP.Server.Services
     public class OllamaRawResponse
     {
         [JsonPropertyName("response")]
-        public string Response { get; set; }  // Сырой JSON как строка
+        public string Response { get; set; } = string.Empty;
 
         [JsonPropertyName("done")]
         public bool Done { get; set; }
     }
-    public class AnalysisResult  // Ваши данные из AI
+
+    public class ProfileAnalysisResult
     {
-        public string Response { get; set; }
-        public int Compatibility { get; set; }
-        public string Tone { get; set; }
-        public List<string> Warnings { get; set; }
-        //public List<string> Advice { get; set; }
+        public string Summary { get; set; } = string.Empty;
+        public List<string> Strengths { get; set; } = [];
+        public List<string> Tips { get; set; } = [];
+        public List<string> DialogStarters { get; set; } = [];
     }
+
     public class LocalAIService
     {
         private readonly HttpClient _httpClient;
@@ -30,58 +30,53 @@ namespace LP.Server.Services
             _httpClient.BaseAddress = new Uri("http://localhost:11434");
         }
 
-        public async Task<AnalysisResult> GenerateAsync(string prompt)
+        public async Task<ProfileAnalysisResult> AnalyzeProfileAsync(string profileText, CancellationToken ct = default)
         {
+            var prompt = $$"""
+                          Проанализируй анкету пользователя сайта знакомств. 
+                          Не выдумывай факты, используй только то, что есть в анкете.
+                          Ответ дай кратко и по делу, на русском языке.
+
+                          Верни JSON строго по схеме:
+                          {
+                            "Summary": "краткое описание анкеты в 1-2 предложениях",
+                            "Strengths": ["сильная сторона 1", "сильная сторона 2"],
+                            "Tips": ["совет по заполнению/общению 1", "совет 2"],
+                            "DialogStarters": ["пример первого сообщения 1", "пример первого сообщения 2", "пример первого сообщения 3"]
+                          }
+
+                          Анкета:
+                          {{profileText}}
+                          """;
+
             var request = new
             {
                 model = "qwen2.5:7b",
                 options = new
                 {
-                    temperature = 0.9,
-                    seed = Random.Shared.Next(), // Случайный seed — разные ответы
-                    repeat_penalty = 1.5,       // Штраф за повторы
-                    num_predict = 100
+                    temperature = 0.7,
+                    repeat_penalty = 1.2,
+                    num_predict = 350
                 },
-                prompt = @"
-                    Проанализируй этот диалог и дай краткий комментарий. 
-                    Без общих фраз. Только конкретика по этому разговору.
-
-                    Схема JSON:
-                    {{
-                        """"Response"""": [""""ответ""""],
-                        """"Compatibility"""": число от 0 до 100,
-                        """"Tone"""": """"одно слово из: friendly, flirty, neutral, aggressive"""",            
-                        """"Warnings"""": [""""предупреждение1""""]
-                    }}
-
-                    диалог: {prompt}",
+                prompt,
                 stream = false,
                 format = "json"
             };
 
-            // Шаг 1: Отправляем запрос и получаем HttpResponseMessage
-            var response = await _httpClient.PostAsJsonAsync("/api/generate", request);
+            var response = await _httpClient.PostAsJsonAsync("/api/generate", request, ct);
             response.EnsureSuccessStatusCode();
 
-            // Шаг 2: Десериализуем тело ответа в OllamaRawResponse
-            var raw = await response.Content.ReadFromJsonAsync<OllamaRawResponse>();
+            var raw = await response.Content.ReadFromJsonAsync<OllamaRawResponse>(cancellationToken: ct);
+            if (raw == null || string.IsNullOrWhiteSpace(raw.Response))
+            {
+                throw new InvalidOperationException("Пустой ответ от AI-сервиса.");
+            }
 
-            // Шаг 3: Парсим JSON из строки response
-            try
-            {
-                var result = JsonSerializer.Deserialize<AnalysisResult>(
-                    raw.Response,
-                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true }
-                );
-                return result;
-            }
-            catch (Exception e)
-            {
-                Console.WriteLine(e);
-                throw;
-            }
-            
-            
+            var result = JsonSerializer.Deserialize<ProfileAnalysisResult>(
+                raw.Response,
+                new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+
+            return result ?? throw new InvalidOperationException("AI-сервис вернул некорректный JSON.");
         }
     }
 }

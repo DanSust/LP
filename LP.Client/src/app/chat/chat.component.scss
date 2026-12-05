@@ -275,6 +275,90 @@
   }
 }
 
+.dialog-starters {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+  min-height: 220px;
+}
+
+.dialog-starters__card {
+  width: min(560px, 100%);
+  padding: 24px;
+  background: rgba(255, 255, 255, .08);
+  border: 1px solid rgba(255, 255, 255, .14);
+  border-radius: 20px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .12);
+  backdrop-filter: blur(6px);
+  text-align: center;
+}
+
+.dialog-starters__icon {
+  font-size: 28px;
+  line-height: 1;
+  margin-bottom: 10px;
+}
+
+.dialog-starters__title {
+  margin: 0 0 8px;
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.dialog-starters__subtitle {
+  margin: 0 0 18px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.dialog-starters__list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.dialog-starters__item {
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px solid rgba(255, 255, 255, .14);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, .06);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: transform .15s ease, background-color .15s ease, border-color .15s ease;
+}
+
+.dialog-starters__item:hover {
+  background: rgba(255, 255, 255, .12);
+  border-color: rgba(255, 255, 255, .28);
+  transform: translateY(-1px);
+}
+
+.dialog-starters__item:active {
+  transform: translateY(0);
+}
+
+.dialog-starters__hint {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .03em;
+  text-transform: uppercase;
+  color: rgba(255, 235, 200, .85);
+}
+
+.dialog-starters__text {
+  display: block;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
 .input-area {
   flex-shrink: 0;
   display: flex;
@@ -487,6 +571,19 @@
   .message {
     max-width: 85%;
     padding: 10px 14px
+  }
+
+  .dialog-starters {
+    padding: 12px 4px;
+    min-height: 160px;
+  }
+
+  .dialog-starters__card {
+    padding: 18px 14px;
+  }
+
+  .dialog-starters__title {
+    font-size: 20px;
   }
 
   .input-area {

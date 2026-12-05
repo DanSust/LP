@@ -27,12 +27,14 @@ namespace LP.Server.Controllers
         ApplicationContext context, 
         IAuthService authService,
         IRatingService ratingService,
-        IWebHostEnvironment env) : BaseAuthController(context)
+        IWebHostEnvironment env,
+        Services.LocalAIService aiService) : BaseAuthController(context)
     {
         private readonly ApplicationContext _context = context;
         private readonly IAuthService _authService = authService;
         private readonly IRatingService _ratingService = ratingService;
         private readonly IWebHostEnvironment _env = env;
+        private readonly Services.LocalAIService _aiService = aiService;
 
         // GET: Users
         [AllowAnonymous]
@@ -409,6 +411,102 @@ namespace LP.Server.Controllers
             HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity());
 
             return Ok(new ResponseDto { Result = true, Message = "Аккаунт удалён" });
+        }
+
+        [Authorize]
+        [HttpGet("profile-analysis/{id:guid}")]
+        public async Task<IActionResult> ProfileAnalysis(Guid id, CancellationToken ct)
+        {
+            if (id == Guid.Empty) return BadRequest(new { message = "Некорректный пользователь" });
+
+            var user = await _context.Users
+                .AsNoTracking()
+                .Where(x => x.Id == id)
+                .Select(x => new { x.Id, x.Caption, x.Sex, x.Birthday, x.IsPaused })
+                .FirstOrDefaultAsync(ct);
+
+            if (user == null || user.IsPaused) return NotFound(new { message = "Профиль не найден" });
+
+            if (user.Id != UserId)
+            {
+                var isBlocked = await _context.IsBlockedEitherWayAsync(UserId, user.Id);
+                if (isBlocked) return NotFound(new { message = "Профиль не найден" });
+            }
+
+            var profile = await _context.Profiles
+                .AsNoTracking()
+                .Where(p => p.UserId == id)
+                .Select(p => new { p.Description, p.Aim, p.AgeFrom, p.AgeTo })
+                .FirstOrDefaultAsync(ct);
+
+            var interests = await _context.UserInterests
+                .AsNoTracking()
+                .Where(ui => ui.User.Id == id)
+                .OrderBy(ui => ui.Order)
+                .Select(ui => ui.Interest.Name)
+                .Take(20)
+                .ToListAsync(ct);
+
+            var questions = await _context.UserQuestions
+                .AsNoTracking()
+                .Where(q => q.User.Id == id && q.Question != null && q.Question != "")
+                .OrderBy(q => q.Order)
+                .Select(q => q.Question)
+                .Take(10)
+                .ToListAsync(ct);
+
+            int? age = null;
+            if (user.Birthday != default)
+            {
+                var today = DateOnly.FromDateTime(DateTime.UtcNow);
+                var a = today.Year - user.Birthday.Year;
+                if (user.Birthday > today.AddYears(-a)) a--;
+                age = a;
+            }
+            var sex = user.Sex switch
+            {
+                true => "женщина",
+                false => "мужчина",
+                _ => "не указан"
+            };
+
+            var aim = profile?.Aim switch
+            {
+                Aim.aimSerios => "серьёзные отношения",
+                Aim.aimFree => "общение без обязательств",
+                Aim.aimLater => "пока присматривается",
+                _ => "не указано"
+            };
+
+            var sb = new System.Text.StringBuilder();
+            sb.AppendLine($"Имя: {user.Caption}");
+            sb.AppendLine($"Пол: {sex}");
+            if (age.HasValue) sb.AppendLine($"Возраст: {age.Value}");
+            sb.AppendLine($"Цель знакомства: {aim}");
+            if (profile != null)
+            {
+                sb.AppendLine($"Предпочтительный возраст: {profile.AgeFrom}-{profile.AgeTo}");
+            }
+            if (!string.IsNullOrWhiteSpace(profile?.Description))
+            {
+                sb.AppendLine("О себе:");
+                sb.AppendLine(profile.Description.Trim());
+            }
+            if (interests.Count > 0)
+            {
+                sb.AppendLine("Интересы: " + string.Join(", ", interests));
+            }
+            if (questions.Count > 0)
+            {
+                sb.AppendLine("Вопросы анкеты:");
+                foreach (var q in questions)
+                {
+                    sb.AppendLine("- " + q.Trim());
+                }
+            }
+
+            var result = await _aiService.AnalyzeProfileAsync(sb.ToString(), ct);
+            return Ok(result);
         }
 
         [HttpPost("login")]

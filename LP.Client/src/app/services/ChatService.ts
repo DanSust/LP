@@ -503,19 +503,6 @@ export class ChatService {
     }
   }
 
-  public async analizeChat(chatId: string): Promise<void> {
-    if (!chatId) {
-      return;
-    }
-
-    try {
-      await firstValueFrom(
-        this.http.post(`${this.base}/chats/ai/${chatId}`, null, { withCredentials: true })
-      );
-    } catch (error) {
-      console.error('Не удалось проанализировать чат', error);
-    }
-  }
 
   public async startBotDialog(botUserId: string): Promise<void> {
     try {

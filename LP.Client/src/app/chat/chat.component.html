@@ -61,6 +61,29 @@
   }
 
   <div class="messages" #messageContainer>
+    @if (showStarters()) {
+      <div class="dialog-starters">
+        <div class="dialog-starters__card">
+          <div class="dialog-starters__icon">💬</div>
+          <h3 class="dialog-starters__title">С чего начать диалог</h3>
+          <p class="dialog-starters__subtitle">
+            Выберите подсказку — текст появится в поле ввода, и вы сможете отправить его или изменить.
+          </p>
+
+          <div class="dialog-starters__list">
+            @for (starter of starters(); track starter.id) {
+              <button type="button" class="dialog-starters__item" (click)="useStarter(starter.text)">
+                @if (starter.hint) {
+                  <span class="dialog-starters__hint">{{ starter.hint }}</span>
+                }
+                <span class="dialog-starters__text">{{ starter.text }}</span>
+              </button>
+            }
+          </div>
+        </div>
+      </div>
+    }
+
     @for (message of chatService.filteredMessages(); track message.id) {
     <!-- ПАРСИМ СООБЩЕНИЕ ЧЕРЕЗ PIPE -->
     @let parsed = (message.text | parseQuote);

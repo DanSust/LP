@@ -22,6 +22,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { SplashScreenComponent } from './../splash/splash.component';
 import { ToastService } from './../common/toast.service';
 import { ConfirmDialogService } from './../common/confirm-dialog.service';
+import { DialogStarter, DialogStartersService } from './dialog-starters.service';
 
 const QUOTE_DELIMITER = '[[[QUOTE:';
 const QUOTE_END = ']]]';
@@ -53,6 +54,7 @@ export class ChatView {
   chatService = inject(ChatService);
   private toast = inject(ToastService);
   private confirmDialog = inject(ConfirmDialogService);
+  private dialogStarters = inject(DialogStartersService);
 
   showMenu = signal(false);
   showEmojiPicker = signal(false);
@@ -63,6 +65,16 @@ export class ChatView {
 
   participantName = computed(() => {
     return this.chatService.otherUser()?.name || this.chatService.activeChat()?.name || 'Участник';
+  });
+
+  starters = signal<DialogStarter[]>([]);
+  private startersLoadedForUserId = '';
+
+  showStarters = computed(() => {
+    return !this.chatService.isLoadingMessages()
+      && !!this.chatService.activeChatId()
+      && this.chatService.filteredMessages().length === 0
+      && this.starters().length > 0;
   });
 
   private readonly now = signal(Date.now());
@@ -109,6 +121,31 @@ export class ChatView {
 
       this.scrollToBottom();
     });
+
+    effect(() => {
+      const otherUserId = this.chatService.otherUser()?.userId ?? '';
+      const name = this.participantName();
+
+      if (!otherUserId) {
+        this.starters.set([]);
+        this.startersLoadedForUserId = '';
+        return;
+      }
+
+      if (this.startersLoadedForUserId === otherUserId) {
+        return;
+      }
+
+      this.startersLoadedForUserId = otherUserId;
+      this.dialogStarters.getStarters(otherUserId, name)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe(starters => {
+          // Игнорируем поздний ответ, если пользователь уже переключился.
+          if (this.chatService.otherUser()?.userId === otherUserId) {
+            this.starters.set(starters);
+          }
+        });
+    });
   }
 
   onAvatarClick(): void {
@@ -150,13 +187,15 @@ export class ChatView {
     this.onInput();
   }
 
-  async analizeChat(): Promise<void> {
-    this.showMenu.set(false);
-    const chatId = this.chatService.activeChatId();
-    if (chatId) {
-      await this.chatService.analizeChat(chatId);
-    }
+  useStarter(text: string): void {
+    this.newMessage = text;
+    this.sendError.set(null);
+    setTimeout(() => {
+      this.messageInput?.nativeElement.focus();
+      this.onInput();
+    }, 0);
   }
+
 
   async deleteChat(): Promise<void> {
     this.showMenu.set(false);
