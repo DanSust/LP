@@ -85,7 +85,7 @@ class Program
 
         var AIkey = builder.Configuration["DeepSeek:Key"];
 
-        builder.Services.AddDeepSeekClient(builder.Configuration["DeepSeek:Key"]);
+        //builder.Services.AddDeepSeekClient(builder.Configuration["DeepSeek:Key"]);
         builder.Services.Configure<SmtpConfig>(builder.Configuration.GetSection("Smtp"));
         builder.Services.AddImageProcessingServices(builder.Configuration);
 
@@ -206,7 +206,7 @@ class Program
         //builder.Services.AddSingleton<IOAuthProvider>(x => x.GetRequiredService<MailruProvider>());
         //builder.Services.AddSingleton<IEnumerable<IOAuthProvider>>(x => x.GetServices<IOAuthProvider>());
         builder.Services.AddSingleton<LocalAIService>();
-        builder.Services.AddSingleton<AIAnalyzerService>();
+        //builder.Services.AddSingleton<AIAnalyzerService>();
         builder.Services.AddScoped<IUserStore, UserStore>();
         builder.Services.AddScoped<ICityLoader, CityLoader>();
         builder.Services.AddScoped<IAuthService, AuthService>();
