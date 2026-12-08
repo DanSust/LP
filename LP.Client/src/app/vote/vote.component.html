@@ -129,6 +129,7 @@
         <div class="profile-header-overlay"
              [ngClass]="overlayThemeClass || 'photo-icon--light'">
           <h3>{{ profile.name }}</h3>
+          <h3 style="text-align: right">{{ profile.age }}</h3>
         </div>
         }
         }
@@ -230,6 +231,16 @@
               <span class="fact-text">
                 <span class="fact-label">Зодиак</span>
                 <span class="fact-value">{{ profile.zodiac }}</span>
+              </span>
+            </div>
+            }
+
+            @if (profile.age) {
+            <div class="fact">
+              <span class="fact-icon material-symbols-outlined">man</span>
+              <span class="fact-text">
+                <span class="fact-label">Возраст</span>
+                <span class="fact-value">{{ profile.age }}</span>
               </span>
             </div>
             }
