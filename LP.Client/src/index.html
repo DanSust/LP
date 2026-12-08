@@ -23,10 +23,13 @@
       var isJournalDetail = /^\/journal\/[^/]+$/.test(path);
       var isJournalList = path === '/journal';
       var isJournal = isJournalList || isJournalDetail;
+      var canonicalEl = document.head.querySelector('link[rel="canonical"]');
+      var canonicalHref = canonicalEl ? (canonicalEl.getAttribute('href') || '') : '';
+      var isPrerenderedJournal = isJournal && canonicalHref === (origin + path);
 
-      // Для журнальных страниц нет статического HTML-контента в shell (только SPA),
-      // поэтому скрываем generic shell, но мета-теги ниже выставляем корректные.
-      if (staticShellRoutes.indexOf(path) === -1 || isJournal) {
+      // Для непререндеренных журнальных SPA-страниц скрываем generic home-shell.
+      // Для prerendered journal HTML оставляем shell видимым (в нём реальный контент).
+      if (staticShellRoutes.indexOf(path) === -1 || (isJournal && !isPrerenderedJournal)) {
         document.documentElement.classList.add('hide-seo-shell');
       }
 
