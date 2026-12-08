@@ -95,20 +95,28 @@ namespace LP.Server.Controllers
         /// <summary>
         /// Безопасно получает значение из кеша с проверкой доступности Redis
         /// </summary>
-        protected async Task<T> GetFromCacheSafeAsync<T>(Func<Task<T>> getFromDbFunc, TimeSpan? expiration = null)
+        protected Task<T> GetFromCacheSafeAsync<T>(Func<Task<T>> getFromDbFunc, TimeSpan? expiration = null)
+        {
+            return GetFromCacheSafeAsync(_cacheKey, getFromDbFunc, expiration);
+        }
+
+        /// <summary>
+        /// Безопасно получает значение из кеша по произвольному ключу.
+        /// </summary>
+        protected async Task<T> GetFromCacheSafeAsync<T>(string cacheKey, Func<Task<T>> getFromDbFunc, TimeSpan? expiration = null)
         {
             try
             {
                 using var cts = new CancellationTokenSource();
                 var timeoutTask = Task.Delay(TimeSpan.FromSeconds(1), cts.Token);
-                var cacheTask = _cache.GetStringAsync(_cacheKey, cts.Token);
+                var cacheTask = _cache.GetStringAsync(cacheKey, cts.Token);
 
                 var completedTask = await Task.WhenAny(cacheTask, timeoutTask);
 
                 if (completedTask == timeoutTask)
                 {
                     // Таймаут
-                    Console.WriteLine($"Redis cache timeout for key: {_cacheKey}");
+                    Console.WriteLine($"Redis cache timeout for key: {cacheKey}");
                     cts.Cancel(); // Отменяем операцию кеша
                 }
                 else
@@ -117,14 +125,14 @@ namespace LP.Server.Controllers
                     var cached = await cacheTask;
                     if (!string.IsNullOrEmpty(cached))
                     {
-                        return JsonSerializer.Deserialize<T>(cached);
+                        return JsonSerializer.Deserialize<T>(cached)!;
                     }
                 }
             }
             catch (Exception ex)
             {
                 // Логируем ошибку
-                Console.WriteLine($"Redis cache read error for key {_cacheKey}: {ex.Message}");
+                Console.WriteLine($"Redis cache read error for key {cacheKey}: {ex.Message}");
             }
 
             // 2. Идем в БД (это наше основное действие, если кеш подвел)
@@ -142,11 +150,11 @@ namespace LP.Server.Controllers
                         {
                             AbsoluteExpirationRelativeToNow = expiration ?? TimeSpan.FromHours(24)
                         };
-                        await _cache.SetStringAsync(_cacheKey, JsonSerializer.Serialize(result), options, cts.Token);
+                        await _cache.SetStringAsync(cacheKey, JsonSerializer.Serialize(result), options, cts.Token);
                     }
                     catch (Exception ex)
                     {
-                        Console.WriteLine($"Redis cache write error for key {_cacheKey}: {ex.Message}");
+                        Console.WriteLine($"Redis cache write error for key {cacheKey}: {ex.Message}");
                     }
                 });
             }

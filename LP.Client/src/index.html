@@ -20,8 +20,81 @@
     (function () {
       var path = window.location.pathname.replace(/\/+$/, '') || '/';
       var staticShellRoutes = ['/', '/index.html', '/about', '/events', '/journal', '/profiles', '/404.html'];
-      if (staticShellRoutes.indexOf(path) === -1) {
+      var isJournalDetail = /^\/journal\/[^/]+$/.test(path);
+      var isJournalList = path === '/journal';
+      var isJournal = isJournalList || isJournalDetail;
+
+      // Для журнальных страниц нет статического HTML-контента в shell (только SPA),
+      // поэтому скрываем generic shell, но мета-теги ниже выставляем корректные.
+      if (staticShellRoutes.indexOf(path) === -1 || isJournal) {
         document.documentElement.classList.add('hide-seo-shell');
+      }
+
+      function setMeta(selector, attr, value) {
+        var el = document.head.querySelector(selector);
+        if (el) el.setAttribute(attr, value);
+      }
+      function setJsonLd(id, data) {
+        var el = document.getElementById(id);
+        if (!el) {
+          el = document.createElement('script');
+          el.type = 'application/ld+json';
+          el.id = id;
+          document.head.appendChild(el);
+        }
+        el.textContent = JSON.stringify(data);
+      }
+
+      var origin = 'https://made4love.ru';
+      if (isJournalList) {
+        var journalUrl = origin + '/journal';
+        document.title = 'Журнал о знакомствах и отношениях — Made4Love';
+        setMeta('meta[name="description"]', 'content', 'Журнал Made4Love: статьи о знакомствах, отношениях, общении и свиданиях.');
+        setMeta('link[rel="canonical"]', 'href', journalUrl);
+        setMeta('meta[property="og:type"]', 'content', 'website');
+        setMeta('meta[property="og:title"]', 'content', 'Журнал о знакомствах и отношениях — Made4Love');
+        setMeta('meta[property="og:description"]', 'content', 'Статьи о знакомствах, отношениях, общении и свиданиях от Made4Love.');
+        setMeta('meta[property="og:url"]', 'content', journalUrl);
+        setMeta('meta[name="twitter:title"]', 'content', 'Журнал о знакомствах и отношениях — Made4Love');
+        setMeta('meta[name="twitter:description"]', 'content', 'Статьи о знакомствах, отношениях, общении и свиданиях от Made4Love.');
+        setJsonLd('route-jsonld', {
+          '@context': 'https://schema.org',
+          '@type': 'CollectionPage',
+          name: 'Журнал Made4Love',
+          url: journalUrl,
+          description: 'Статьи о знакомствах, отношениях, общении и свиданиях.',
+          isPartOf: { '@id': origin + '/#website' },
+          inLanguage: 'ru-RU'
+        });
+      } else if (isJournalDetail) {
+        var articleUrl = origin + path;
+        var canonicalEl = document.head.querySelector('link[rel="canonical"]');
+        var canonicalHref = canonicalEl ? canonicalEl.getAttribute('href') : '';
+        var alreadyPrerendered = canonicalHref === articleUrl;
+
+        // Если страница уже prerendered (generate-seo-pages), не затираем точные title/description.
+        if (!alreadyPrerendered) {
+          document.title = 'Статья журнала — Made4Love';
+          setMeta('meta[name="description"]', 'content', 'Статья журнала Made4Love о знакомствах, отношениях и общении.');
+          setMeta('meta[property="og:type"]', 'content', 'article');
+          setMeta('meta[property="og:title"]', 'content', 'Статья журнала — Made4Love');
+          setMeta('meta[property="og:description"]', 'content', 'Статья журнала Made4Love о знакомствах, отношениях и общении.');
+          setMeta('meta[name="twitter:title"]', 'content', 'Статья журнала — Made4Love');
+          setMeta('meta[name="twitter:description"]', 'content', 'Статья журнала Made4Love о знакомствах, отношениях и общении.');
+          setJsonLd('route-jsonld', {
+            '@context': 'https://schema.org',
+            '@type': 'Article',
+            headline: 'Статья журнала Made4Love',
+            mainEntityOfPage: articleUrl,
+            url: articleUrl,
+            publisher: { '@id': origin + '/#organization' },
+            inLanguage: 'ru-RU'
+          });
+        }
+
+        // Canonical/og:url должны указывать на статью даже без prerender.
+        setMeta('link[rel="canonical"]', 'href', articleUrl);
+        setMeta('meta[property="og:url"]', 'content', articleUrl);
       }
     })();
   </script>

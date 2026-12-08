@@ -294,6 +294,26 @@ function renderPage(template, page) {
   );
   html = replaceOrWarn(
     html,
+    /<meta property="og:type" content="[^"]*">/i,
+    `<meta property="og:type" content="${escapeHtml(page.ogType || 'website')}">`,
+    'og:type'
+  );
+  if (page.image) {
+    html = replaceOrWarn(
+      html,
+      /<meta property="og:image" content="[^"]*">/i,
+      `<meta property="og:image" content="${escapeHtml(page.image)}">`,
+      'og:image'
+    );
+    html = replaceOrWarn(
+      html,
+      /<meta name="twitter:image" content="[^"]*">/i,
+      `<meta name="twitter:image" content="${escapeHtml(page.image)}">`,
+      'twitter:image'
+    );
+  }
+  html = replaceOrWarn(
+    html,
     /<meta name="twitter:title" content="[^"]*">/i,
     `<meta name="twitter:title" content="${escapeHtml(page.title)}">`,
     'twitter:title'
@@ -334,6 +354,143 @@ async function findDistDir() {
   return null;
 }
 
+async function fetchJson(url) {
+  const response = await fetch(url, {
+    headers: { 'accept': 'application/json' }
+  });
+  if (!response.ok) {
+    throw new Error(`HTTP ${response.status} for ${url}`);
+  }
+  return await response.json();
+}
+
+function stripHtml(value) {
+  return String(value || '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function truncate(value, maxLength) {
+  const text = String(value || '').trim();
+  if (text.length <= maxLength) return text;
+  return `${text.slice(0, maxLength - 1).trimEnd()}…`;
+}
+
+function toIsoDate(value) {
+  if (!value) return undefined;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return undefined;
+  return date.toISOString();
+}
+
+function bodyToParagraphs(body) {
+  const raw = String(body || '').replace(/\r\n/g, '\n').trim();
+  if (!raw) return [];
+  // If body contains HTML tags, extract text blocks.
+  if (/<[a-z][\s\S]*>/i.test(raw)) {
+    return raw
+      .split(/<\/(?:p|div|li|h[1-6]|article|section|blockquote)>/i)
+      .map((part) => stripHtml(part))
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .slice(0, 12);
+  }
+  return raw
+    .split(/\n{2,}/)
+    .map((part) => part.replace(/\n/g, ' ').trim())
+    .filter(Boolean)
+    .slice(0, 12);
+}
+
+function buildJournalArticlePage(article) {
+  const url = `${site}/journal/${article.slug}`;
+  const bodyParagraphs = bodyToParagraphs(article.body);
+  const description = truncate(stripHtml(article.summary || bodyParagraphs[0] || article.title), 160);
+  const publishedAt = toIsoDate(article.publishedAt);
+  const updatedAt = toIsoDate(article.updatedAt) || publishedAt;
+  const image = article.heroImageUrl || `${site}/assets/social-preview.jpg`;
+  const paragraphs = [article.summary, ...bodyParagraphs]
+    .map((p) => stripHtml(p))
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .filter((p, i, arr) => arr.indexOf(p) === i)
+    .slice(0, 8);
+
+  return {
+    path: `/journal/${article.slug}`,
+    output: `journal/${article.slug}/index.html`,
+    title: `${article.title} — Журнал Made4Love`,
+    description: description || 'Статья журнала Made4Love о знакомствах, отношениях и общении.',
+    robots: 'index,follow',
+    canonical: url,
+    ogType: 'article',
+    image: article.heroImageUrl || undefined,
+    h1: article.title,
+    paragraphs: paragraphs.length > 0 ? paragraphs : ['Материал журнала Made4Love.'],
+    jsonLd: [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'Article',
+        headline: article.title,
+        description: description || undefined,
+        image: image ? [image] : undefined,
+        datePublished: publishedAt,
+        dateModified: updatedAt,
+        author: {
+          '@type': 'Organization',
+          name: article.authorName || 'Редакция Made4Love'
+        },
+        publisher: { '@id': `${site}/#organization` },
+        mainEntityOfPage: url,
+        url,
+        inLanguage: 'ru-RU',
+        isPartOf: { '@id': `${site}/#website` }
+      }
+    ]
+  };
+}
+
+async function generateJournalArticlePages(distDir, template) {
+  const apiBase = process.env.JOURNAL_API_BASE_URL || process.env.SEO_API_BASE_URL || `${site}/api`;
+  const listUrl = `${apiBase.replace(/\/$/, '')}/Journal/public?page=1&pageSize=100`;
+
+  let items;
+  try {
+    items = await fetchJson(listUrl);
+  } catch (error) {
+    console.warn(`[seo] Не удалось получить список статей журнала (${listUrl}): ${error?.message || error}`);
+    return 0;
+  }
+
+  if (!Array.isArray(items) || items.length === 0) {
+    console.warn('[seo] Список статей журнала пуст, HTML-страницы статей не созданы.');
+    return 0;
+  }
+
+  let created = 0;
+  for (const item of items) {
+    if (!item?.slug || !item?.title) continue;
+
+    let article = item;
+    try {
+      article = await fetchJson(`${apiBase.replace(/\/$/, '')}/Journal/public/${encodeURIComponent(item.slug)}`);
+    } catch (error) {
+      console.warn(`[seo] Не удалось получить статью ${item.slug}, использую данные списка: ${error?.message || error}`);
+    }
+
+    const page = buildJournalArticlePage(article);
+    const html = renderPage(template, page);
+    const outputPath = join(distDir, page.output);
+    await mkdir(dirname(outputPath), { recursive: true });
+    await writeFile(outputPath, html, 'utf8');
+    console.log(`[seo] Создано: ${outputPath}`);
+    created += 1;
+  }
+
+  return created;
+}
+
 const distDir = await findDistDir();
 if (!distDir) {
   console.error('[seo] Не найден собранный index.html. Сначала выполните сборку Angular.');
@@ -350,4 +507,5 @@ for (const page of pages) {
   console.log(`[seo] Создано: ${outputPath}`);
 }
 
-console.log(`[seo] Готово. Статические страницы записаны в ${distDir}`);
+const articlesCount = await generateJournalArticlePages(distDir, template);
+console.log(`[seo] Готово. Статические страницы созданы в ${distDir}. Статей журнала: ${articlesCount}`);

@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { JOURNAL_API_BASE_URL } from '../app.config';
+import { API_BASE_URL, JOURNAL_API_BASE_URL } from '../app.config';
 
 export interface JournalConfig {
   aiConfigured: boolean;
@@ -137,7 +137,8 @@ export interface DraftFromUrlResult {
 export class JournalAdminService {
   constructor(
     private readonly http: HttpClient,
-    @Inject(JOURNAL_API_BASE_URL) private readonly journalBaseUrl: string
+    @Inject(JOURNAL_API_BASE_URL) private readonly journalBaseUrl: string,
+    @Inject(API_BASE_URL) private readonly apiBaseUrl: string
   ) {}
 
   getConfig(key: string): Observable<JournalConfig> {
@@ -265,6 +266,14 @@ export class JournalAdminService {
   syncAllSources(key: string): Observable<JournalSyncResult> {
     return this.http.post<JournalSyncResult>(
       `${this.journalBaseUrl}/Journal/admin/sources/sync`,
+      {},
+      { headers: this.headers(key) }
+    );
+  }
+
+  clearCache(key: string): Observable<{ ok: boolean; version: string }> {
+    return this.http.post<{ ok: boolean; version: string }>(
+      `${this.apiBaseUrl}/Journal/admin/cache/clear`,
       {},
       { headers: this.headers(key) }
     );

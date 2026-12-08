@@ -13,6 +13,9 @@
         <a routerLink="/journal" class="btn-ghost" target="_blank" rel="noopener">
           Открыть журнал
         </a>
+        <button type="button" class="btn-ghost" (click)="refreshCache()" [disabled]="isLoading">
+          Обновить cache
+        </button>
         <button type="button" class="btn-ghost" (click)="logout()">Выйти</button>
       </div>
     }

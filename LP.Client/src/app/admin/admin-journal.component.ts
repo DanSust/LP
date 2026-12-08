@@ -144,6 +144,31 @@ export class AdminJournalComponent implements OnInit, OnDestroy {
     this.publishErrorText = null;
   }
 
+  refreshCache(): void {
+    if (!this.adminKey) return;
+
+    this.isLoading = true;
+    this.error = null;
+    this.notice = null;
+
+    this.adminService
+      .clearCache(this.adminKey)
+      .pipe(
+        finalize(() => {
+          this.isLoading = false;
+        }),
+        takeUntil(this.destroy$)
+      )
+      .subscribe({
+        next: () => {
+          this.notice = 'Кэш журнала обновлён.';
+        },
+        error: (error: unknown) => {
+          this.error = this.describeError(error);
+        }
+      });
+  }
+
   refresh(): void {
     this.isLoading = true;
     this.error = null;
