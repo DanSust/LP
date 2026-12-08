@@ -128,8 +128,11 @@
         @if (overlayTheme() || !(profile.photoUrls && profile.photoUrls.length > 0)) {
         <div class="profile-header-overlay"
              [ngClass]="overlayThemeClass || 'photo-icon--light'">
-          <h3>{{ profile.name }}</h3>
-          <h3 style="text-align: right">{{ profile.age }}</h3>
+          <h3>{{ profile.name }} </h3>
+          <h3 style="text-align: right">
+            {{ profile.age }}
+            <!--<mat-icon>{{ profile.sex === false ? 'elderly' : 'elderly_woman' }}</mat-icon>-->
+          </h3>
         </div>
         }
         }
@@ -237,10 +240,10 @@
 
             @if (profile.age) {
             <div class="fact">
-              <span class="fact-icon material-symbols-outlined">man</span>
+              <span class="fact-icon material-symbols-outlined">{{ profile.sex === false ? 'elderly' : 'elderly_woman' }}</span>
               <span class="fact-text">
                 <span class="fact-label">Возраст</span>
-                <span class="fact-value">{{ profile.age }}</span>
+                <span class="fact-value">{{ profile.age }}</span>                
               </span>
             </div>
             }
