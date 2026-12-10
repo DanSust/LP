@@ -1,10 +1,11 @@
-﻿using System.Security.Cryptography;
-using System.Text;
-using LP.Entity;
+﻿using LP.Entity;
 using LP.Server.DTO.Journal;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Distributed;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace LP.Server.Controllers;
 
@@ -24,6 +25,7 @@ public sealed class JournalController : RedisController
         _configuration = configuration;
     }
 
+    [AllowAnonymous]
     [HttpGet("public")]
     public async Task<ActionResult<IReadOnlyList<PublicNewsListItemDto>>> PublicList(
         [FromQuery] string? topic,

@@ -5,7 +5,7 @@
     "ng": "ng",
     "start": "ng serve",
     "build": "ng build",
-    "postbuild": "node scripts/generate-seo-pages.mjs",
+    "postbuild": "dotnet run --project ../LP.SeoPagesGenerator/LP.SeoPagesGenerator.csproj -c Release -- --dist dist/LP.Client/browser",
     "watch": "ng build --watch --configuration development",
     "test": "ng test"
   },

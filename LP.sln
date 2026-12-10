@@ -30,6 +30,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LP.Journal", "LP.Journal\LP
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LP.ThrustLoader", "LP.ThrustLoader\LP.ThrustLoader.csproj", "{C9FD32CD-AD59-4D7D-A34E-0D144C73DCF7}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LP.SeoPagesGenerator", "LP.SeoPagesGenerator\LP.SeoPagesGenerator.csproj", "{AAEE5077-E0AA-DA75-9B80-A991B3DB6B61}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -174,6 +176,18 @@ Global
 		{C9FD32CD-AD59-4D7D-A34E-0D144C73DCF7}.Release|x64.Build.0 = Release|Any CPU
 		{C9FD32CD-AD59-4D7D-A34E-0D144C73DCF7}.Release|x86.ActiveCfg = Release|Any CPU
 		{C9FD32CD-AD59-4D7D-A34E-0D144C73DCF7}.Release|x86.Build.0 = Release|Any CPU
+		{AAEE5077-E0AA-DA75-9B80-A991B3DB6B61}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{AAEE5077-E0AA-DA75-9B80-A991B3DB6B61}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{AAEE5077-E0AA-DA75-9B80-A991B3DB6B61}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{AAEE5077-E0AA-DA75-9B80-A991B3DB6B61}.Debug|x64.Build.0 = Debug|Any CPU
+		{AAEE5077-E0AA-DA75-9B80-A991B3DB6B61}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{AAEE5077-E0AA-DA75-9B80-A991B3DB6B61}.Debug|x86.Build.0 = Debug|Any CPU
+		{AAEE5077-E0AA-DA75-9B80-A991B3DB6B61}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{AAEE5077-E0AA-DA75-9B80-A991B3DB6B61}.Release|Any CPU.Build.0 = Release|Any CPU
+		{AAEE5077-E0AA-DA75-9B80-A991B3DB6B61}.Release|x64.ActiveCfg = Release|Any CPU
+		{AAEE5077-E0AA-DA75-9B80-A991B3DB6B61}.Release|x64.Build.0 = Release|Any CPU
+		{AAEE5077-E0AA-DA75-9B80-A991B3DB6B61}.Release|x86.ActiveCfg = Release|Any CPU
+		{AAEE5077-E0AA-DA75-9B80-A991B3DB6B61}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
