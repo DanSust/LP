@@ -1,33 +1,41 @@
 <!-- bottom-nav.component.html -->
-<nav class="bottom-nav" *ngIf="true">
-  <div *ngFor="let item of navItems()"
-       class="nav-item"
-       [class.active]="!isMenuItem(item) && isActive(item.route)"
-       [class.menu-item]="isMenuItem(item)">
-
-    <!-- Обычная иконка -->
-    <div class="nav-icon" *ngIf="!isMenuItem(item)" (click)="onItemClick(item, $event)">
-      <span class="material-icons">{{ item.icon }}</span>
-      <span class="badge"
-            *ngIf="item.badge && item.badge > 0"
-            [class.badge-pulse]="item.badge > 3">
-        {{ item.badge > 9 ? '9+' : item.badge }}
-      </span>
-    </div>
-
-    <!-- Троеточие с меню - используем mousedown вместо click -->
-    <div class="nav-icon menu-wrapper"
-         *ngIf="isMenuItem(item)">
-      <button mat-icon-button
-              [matMenuTriggerFor]="moreMenu"
-              class="more-btn"
-              (mousedown)="$event.stopPropagation()"
-              (touchstart)="$event.stopPropagation()"
-              >
-        <span class="material-icons">{{ item.icon }}</span>
+<nav class="bottom-nav" aria-label="Основная навигация">
+  @for (item of navItems(); track item.label) {
+    @if (!isMenuItem(item)) {
+      <button
+        type="button"
+        class="nav-item"
+        [class.active]="isActive(item.route)"
+        (click)="onItemClick(item, $event)"
+        [attr.aria-label]="item.label"
+        [attr.aria-current]="isActive(item.route) ? 'page' : null">
+        <span class="nav-icon">
+          <mat-icon aria-hidden="true" [fontIcon]="item.icon"></mat-icon>
+          @if (item.badge && item.badge > 0) {
+            <span class="badge" [class.badge-pulse]="item.badge > 3" aria-hidden="true">
+              {{ item.badge > 9 ? '9+' : item.badge }}
+            </span>
+          }
+        </span>
+        @if (item.badge && item.badge > 0) {
+          <span class="sr-only">{{ item.badge > 9 ? 'Больше 9' : item.badge }} непрочитанных</span>
+        }
       </button>
-    </div>
-  </div>
+    } @else {
+      <div class="nav-item menu-item">
+        <button
+          type="button"
+          mat-icon-button
+          [matMenuTriggerFor]="moreMenu"
+          class="more-btn"
+          aria-label="Ещё"
+          (mousedown)="$event.stopPropagation()"
+          (touchstart)="$event.stopPropagation()">
+          <mat-icon aria-hidden="true" fontIcon="more_vert"></mat-icon>
+        </button>
+      </div>
+    }
+  }
 </nav>
 
 <mat-menu #moreMenu="matMenu" class="bottom-nav-menu" xPosition="before">
@@ -35,16 +43,19 @@
     <mat-icon>info</mat-icon>
     <span>О сайте</span>
   </button>
+
   <button mat-menu-item (click)="onNews()">
-    <mat-icon>feed</mat-icon>
+    <mat-icon>event</mat-icon>
     <span>Новости</span>
   </button>
+
   <button mat-menu-item (click)="onProfile()">
     <mat-icon>person</mat-icon>
     <span>Профиль</span>
   </button>
+
   <button mat-menu-item (click)="onLogout()">
     <mat-icon>logout</mat-icon>
-    <span>Выход</span>
+    <span>Выйти</span>
   </button>
 </mat-menu>

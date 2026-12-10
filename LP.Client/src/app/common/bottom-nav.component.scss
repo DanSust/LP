@@ -4,26 +4,22 @@
   left: 0;
   right: 0;
   height: 70px;
-  background: #7396AE ;//var(--gradient-top); // Фиолетовый фон с прозрачностью
+  background: #7396AE;
   backdrop-filter: blur(5px);
   border-top: 1px solid #557A94;
   display: flex;
   justify-content: space-around;
   align-items: center;
   z-index: 1000;
-  padding-bottom: env(safe-area-inset-bottom); // Для iPhone с динамическим островом
+  padding-bottom: env(safe-area-inset-bottom);
   isolation: isolate;
-  // 🔥 СКРЫВАЕМ на десктопе
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+
   @media (min-width: 769px) {
     display: none !important;
-  }
-}
-
-.menu-wrapper {
-  pointer-events: none; // Отключаем события на родителе
-
-  button {
-    pointer-events: auto; // Включаем только на кнопке
   }
 }
 
@@ -34,73 +30,76 @@
   align-items: center;
   justify-content: center;
   height: 100%;
-  color: rgba(255, 255, 255, 0.6); // Неактивный серый
+  min-width: 0;
+  padding: 8px 4px;
+  border: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.72);
   text-decoration: none;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   cursor: pointer;
   position: relative;
+  transition: color 0.2s ease, transform 0.2s ease;
+  font: inherit;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
 
   &:active {
-    transform: scale(0.95);
+    transform: scale(0.96);
   }
-  // Активное состояние
+
+  &:focus-visible {
+    outline: 2px solid rgba(255, 255, 255, 0.9);
+    outline-offset: -4px;
+    border-radius: 10px;
+  }
+
   &.active {
-    color: antiquewhite; 
+    color: antiquewhite;
 
     .nav-icon {
-      transform: translateY(-3px);
-
-      .material-icons {
-        filter: drop-shadow(0 0 8px rgba(233, 30, 99, 0.5));
-      }
+      transform: translateY(-2px);
     }
 
-    .nav-label {
-      transform: scale(1.1);
-      opacity: 1;
+    mat-icon {
+      filter: drop-shadow(0 0 8px rgba(233, 30, 99, 0.35));
     }
   }
-  // Эффект при наведении
+
   @media (hover: hover) {
     &:hover:not(.active) {
-      color: rgba(255, 255, 255, 0.8);
-
-      .nav-icon {
-        transform: translateY(-2px);
-      }
+      color: rgba(255, 255, 255, 0.92);
     }
   }
 }
 
 .nav-icon {
   position: relative;
-  transition: transform 0.3s ease;
-  margin-bottom: 2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  transition: transform 0.2s ease;
 
-  .material-icons {
+  mat-icon {
     font-size: 24px;
-    transition: all 0.3s ease;
+    width: 24px;
+    height: 24px;
+    line-height: 24px;
+    transition: filter 0.2s ease;
   }
 }
 
-.nav-label {
-  font-size: 0.75rem;
-  font-family: 'Inter', sans-serif;
-  font-weight: 500;
-  transition: all 0.3s ease;
-  opacity: 0.8;
-}
-
-/* Badge (уведомления) */
 .badge {
   position: absolute;
-  top: -5px;
-  right: -5px;
+  top: -6px;
+  right: -8px;
   background: linear-gradient(45deg, #e91e63, #f06292);
   color: white;
-  border-radius: 50%;
-  width: 18px;
+  border-radius: 999px;
+  min-width: 18px;
   height: 18px;
+  padding: 0 4px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -108,24 +107,44 @@
   font-weight: 700;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
   animation: badge-pop 0.5s ease;
+  pointer-events: none;
 }
 
 .menu-item {
+  cursor: default;
+
   .more-btn {
-    width: 40px;
-    height: 40px;
-    display: flex;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
     background: transparent;
     border: none;
-    color: rgba(255, 255, 255, 0.6);
+    color: inherit;
     cursor: pointer;
+    border-radius: 10px;
 
-    &:hover {
-      color: rgba(255, 255, 255, 0.9);
+    mat-icon {
+      font-size: 24px;
+      width: 24px;
+      height: 24px;
+      line-height: 24px;
     }
   }
+}
+
+.sr-only {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 // Стили меню как в чате — унифицированные
@@ -175,19 +194,15 @@
   animation: badge-pop 0.5s ease infinite alternate;
 }
 
-/* Адаптация для маленьких экранов */
 @media (max-width: 375px) {
-  .nav-label {
-    font-size: 0.65rem;
-  }
-
-  .material-icons {
-    font-size: 20px;
+  .nav-icon mat-icon,
+  .menu-item .more-btn mat-icon {
+    font-size: 22px;
+    width: 22px;
+    height: 22px;
   }
 }
 
-/* Отступ контента над таб-баром */
-/* Добавьте в ваш основной компонент (app.component.ts) */
 .content-with-bottom-nav {
-  padding-bottom: 70px; // Высота таб-бара
+  padding-bottom: 70px;
 }

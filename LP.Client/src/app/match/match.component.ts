@@ -16,6 +16,7 @@ import { SplashScreenComponent } from '../splash/splash.component';
 import { PhotoIconTheme, photoIconClass, pickIconTheme } from '../common/photo-icon-theme';
 import { Chat, ChatService } from '../services/ChatService';
 import { ToastService } from '../common/toast.service';
+import { ConfirmDialogService } from '../common/confirm-dialog.service';
 
 type TabType = 'mutual' | 'viewed' | 'likesMe' | 'iLike';
 
@@ -85,7 +86,8 @@ export class MatchComponent implements OnInit, AfterViewInit, OnDestroy {
     private pageStateService: PageStateService,
     private chatService: ChatService,
     private toast: ToastService,
-    private router: Router
+    private router: Router,
+    private confirmDialog: ConfirmDialogService
   ) {
     this.baseUrl = base;
     this.defaultAvatarUrl = avatarUrl;
@@ -93,16 +95,23 @@ export class MatchComponent implements OnInit, AfterViewInit, OnDestroy {
 
   ngOnInit() {
     const savedState = this.pageStateService.getState('match');
-    if (savedState && savedState.category === this.activeTab) {
+    const savedCategory = savedState?.category as TabType | undefined;
+    const canRestore = !!savedState
+      && !!savedCategory
+      && savedCategory !== 'mutual' // mutual must refresh to show new pairs
+      && ['mutual', 'viewed', 'likesMe', 'iLike'].includes(savedCategory);
+
+    if (canRestore) {
+      this.activeTab = savedCategory!;
       this.restoreState(savedState);
     } else {
-      // Обычная инициализация
       this.sortGUID = generateGUID();
-      this.isLoading = true; // 🔥 Явно устанавливаем
+      this.isLoading = true;
       // При входе на страницу всегда обновляем «Взаимные»: новая пара,
       // появившаяся после лайка, не должна остаться в устаревшем кэше.
       this.activeTab = 'mutual';
       this.allImages = [];
+      this.pageStateService.clearMatchState();
       this.loadImages(true);
     }
   }
@@ -298,24 +307,34 @@ export class MatchComponent implements OnInit, AfterViewInit, OnDestroy {
     }
   }
 
-  onDelete(userId: string): void {
-    // 1. Сначала удаляем из локального списка (мгновенный UI feedback)
-    const index = this.allImages.findIndex(img => img.userId === userId);
-    if (index !== -1) {
-      this.allImages.splice(index, 1);
+  async onDelete(userId: string): Promise<void> {
+    if (this.activeTab === 'mutual') {
+      const confirmed = await this.confirmDialog.confirm({
+        title: 'Убрать из взаимных?',
+        message: 'Пользователь исчезнет из взаимных. Это действие уберёт ваш лайк.',
+        confirmText: 'Убрать',
+        cancelText: 'Отмена',
+        tone: 'danger',
+        icon: 'trash'
+      });
+      if (!confirmed) return;
     }
 
-    // 2. Затем отправляем запрос на backend
+    const index = this.allImages.findIndex(img => img.userId === userId);
+    const removed = index !== -1 ? this.allImages.splice(index, 1)[0] : null;
+
     this.http.post(`${this.baseUrl}/Votes/dislike/${userId}`, {}, {
       withCredentials: true
     }).subscribe({
       next: () => {
-        console.log(`User ${userId} disliked successfully`);
+        this.pageStateService.clearMatchState();
       },
       error: (err) => {
         console.error('Failed to dislike user:', err);
-        // При ошибке можно вернуть элемент обратно или показать уведомление
-        // Но обычно лучше оставить как есть - пользователь уже не видит карточку
+        if (removed && index !== -1) {
+          this.allImages.splice(index, 0, removed);
+        }
+        this.toast.error('Не удалось выполнить действие');
       }
     });
   }
@@ -363,6 +382,11 @@ export class MatchComponent implements OnInit, AfterViewInit, OnDestroy {
   onDismissMatch(): void {
     this.matchProfileId = null;
     this.matchProfileName = null;
+  }
+
+  openChat(userId: string, event: Event): void {
+    event.stopPropagation();
+    this.onChatClick(userId);
   }
 
   /** Тот же путь в чат, что и из mutual-splash в /vote. */

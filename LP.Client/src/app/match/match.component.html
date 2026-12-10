@@ -57,15 +57,25 @@
       @if (activeTab === 'likesMe') {
       <button type="button" class="like-button"
               [disabled]="likingUserId === image.userId"
-              (click)="onLike(image, $event)">
+              (click)="onLike(image, $event)"
+              aria-label="Лайкнуть в ответ"
+              title="Лайкнуть в ответ">
         <mat-icon>favorite</mat-icon>        
+      </button>
+      }
+      @if (activeTab === 'mutual') {
+      <button type="button" class="chat-button"
+              (click)="openChat(image.userId, $event)"
+              aria-label="Открыть чат"
+              title="Открыть чат">
+        <mat-icon>chat</mat-icon>
       </button>
       }
       <mat-icon class="delete-icon"
                 [class.photo-icon--light]="deleteIconClass(image) === 'photo-icon--light'"
                 [class.photo-icon--dark]="deleteIconClass(image) === 'photo-icon--dark'"
                 aria-hidden="false"
-                aria-label="Удалить"
+                aria-label="Убрать"
                 fontIcon="delete"
                 (click)="onDelete(image.userId); $event.stopPropagation()">
       </mat-icon>
@@ -88,6 +98,20 @@
         }
       </div>
     </div>
+    }
+
+    @if (!isLoading && !isLoadingMore && filteredImages().length === 0) {
+      <div class="empty-state">
+        @if (activeTab === 'mutual') {
+          <p>Пока нет взаимных симпатий.</p>
+        } @else if (activeTab === 'likesMe') {
+          <p>Пока никому вы не понравились. Это временно.</p>
+        } @else if (activeTab === 'viewed') {
+          <p>Пока гостей нет.</p>
+        } @else {
+          <p>Пока пусто.</p>
+        }
+      </div>
     }
 
     @if (isLoadingMore) {

@@ -255,10 +255,42 @@ namespace LP.Server.Controllers
                     .ToList();
             }
 
+            // Пост-фильтрация для согласованности категорий.
+            // SQL-функция GetUserMatches не учитывает часть состояний (например,
+            // "гость" остаётся видимым даже после моего дизлайка/лайка).
+            if (allMatches.Count > 0)
+            {
+                var targetIdsForFilter = allMatches.Select(m => m.UserId).Distinct().ToList();
+                var myVotes = await _context.Votes
+                    .AsNoTracking()
+                    .Where(v => v.Owner == userId && targetIdsForFilter.Contains(v.Like))
+                    .Select(v => new { v.Like, v.IsLike, v.IsReject, v.IsViewed })
+                    .ToListAsync();
+                var myVoteByTarget = myVotes.ToDictionary(v => v.Like);
+
+                allMatches = allMatches.Where(m =>
+                {
+                    myVoteByTarget.TryGetValue(m.UserId, out var myVote);
+
+                    return m.MatchType switch
+                    {
+                        // Гости: скрываем тех, кому я уже ответил лайком/дизлайком.
+                        "viewed" => myVote == null || (!myVote.IsLike && !myVote.IsReject),
+                        // Я нравлюсь: подстраховка от устаревших/конфликтных строк.
+                        "likesMe" => myVote == null || (!myVote.IsLike && !myVote.IsReject),
+                        // Взаимные: обе стороны должны быть лайком без reject.
+                        "mutual" => myVote != null && myVote.IsLike && !myVote.IsReject,
+                        // Я лайкнул: только активные исходящие лайки.
+                        "iLike" => myVote != null && myVote.IsLike && !myVote.IsReject,
+                        _ => true
+                    };
+                }).ToList();
+            }
+
             var totalCount = allMatches.Count;
 
             if (totalCount == 0)
-                return Ok(new { items = new List<object>(), hasMore = false, totalCount = 0 });
+                return Ok(new List<object>());
 
             // Пагинация в памяти
             var pagedMatches = allMatches

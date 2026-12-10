@@ -1,6 +1,6 @@
 import { Component, OnInit, OnDestroy, inject, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { Router, RouterLink, NavigationEnd } from '@angular/router';
+import { Router, NavigationEnd } from '@angular/router';
 import { Subject } from 'rxjs';
 import { takeUntil, filter } from 'rxjs/operators';
 import { ChatService } from '../services/ChatService';
@@ -21,7 +21,6 @@ interface NavItem {
   standalone: true,
   imports: [
     CommonModule,
-    RouterLink,
     MatMenuModule,
     MatButtonModule,
     MatIconModule],
