@@ -169,8 +169,8 @@
                         class="interests-container">
 
         @for (group of interestGroups; track group.id) {
-        <div class="interest-group">
-          <h3 class="group-title">{{ group.name }}</h3>
+        <div class="interest-group" >
+          <h3 class="group-title" style="color:wheat">{{ group.name }}</h3>
           <div class="chips-wrapper">
             @for (item of getInterestsByGroup(group.id); track item.id) {
             <mat-chip-option [value]="item.id"

@@ -29,7 +29,12 @@
 
   <!-- === СЛЕДУЮЩИЙ ПРОФИЛЬ (подложка) === -->
   @if (profiles()[1]; as nextProfile) {
-  <div class="card next-card" [style.z-index]="1">
+  <div class="card next-card"
+       [style.z-index]="1"
+       [style.transform]="getNextCardTransform()"
+       [style.opacity]="getNextCardOpacity()"
+       [style.filter]="getNextCardFilter()"
+       [style.transition]="isDragging() ? 'none' : 'transform 0.28s ease-out, opacity 0.28s ease-out, filter 0.28s ease-out'">
     <div class="card-content">
       <div class="photo-wrapper">
         @if (nextProfile.photoUrls && nextProfile.photoUrls.length > 0) {
@@ -109,7 +114,7 @@
       <div class="photo-wrapper"
            [class.fullscreen]="isFullscreen()"
            [style.transform]="getCurrentTransform()"
-           [style.transition]="isDragging() ? 'none' : 'transform 0.3s ease-out'"
+           [style.transition]="(isDragging() || exitingProfile()) ? 'none' : 'transform 0.3s ease-out'"
            (click)="onPhotoClick($event)">
         <!-- Кнопка закрыть только в полноэкранном режиме -->
         @if (isFullscreen()) {
@@ -305,8 +310,7 @@
              [alt]="exit.name"
              decoding="async"
              class="card-photo exit-photo"
-             [style.transform]="getExitTransform()"
-             [style.transition]="'transform 300ms ease-out'" />
+             [style.transform]="getExitTransform()" />
       </div>
 
       <!-- Заглушка кнопок для сохранения layout -->

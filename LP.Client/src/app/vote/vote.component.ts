@@ -200,28 +200,13 @@ export class VoteComponent implements OnInit, AfterViewInit {
 
   ngOnDestroy(): void {
     this.routeSub?.unsubscribe();
-
-    // Отменяем все подписки через AbortController
-    //this.abortController.abort();
-
-    // Очищаем все сигналы
+    this.swipeAbort?.abort();
+    this.swipeAbort = undefined;
     this.resetState();
-
-    // Дополнительно удаляем все обработчики с элемента, если он еще существует
-    if (this.photoContainer?.nativeElement) {
-      const element = this.photoContainer.nativeElement;
-      const clone = element.cloneNode(false);
-      element.parentNode?.replaceChild(clone, element);
-    }
   }
 
   ngAfterViewInit(): void {
     this.waitForElement();
-    //console.warn(this.userId);
-    if (!this.userId) {
-      this.setupSwipeGestures();
-    }
-    //this.setupPhotoClick();
   }
 
   private resetState(): void {
@@ -235,7 +220,8 @@ export class VoteComponent implements OnInit, AfterViewInit {
     this.isAnimating.set(false);
     this.exitDelta.set(0);
     this.imageLoaded.set(false);
-    this.hasExceededThreshold = false;
+    this.pointerId = null;
+    this.dragLocked = null;
     this.matchProfileId.set(null);
     this.matchProfileName.set(null);
 
@@ -244,16 +230,13 @@ export class VoteComponent implements OnInit, AfterViewInit {
   }
 
   private waitForElement(): void {
+    if (this.userId) return;
     const checkInterval = setInterval(() => {
       if (this.photoContainer?.nativeElement) {
-        console.log('Element found');
         clearInterval(checkInterval);
-        if (!this.userId) 
-          this.setupSwipeGestures();
+        this.setupSwipeGestures();
       }
     }, 100);
-
-    // Очищаем интервал через 5 секунд, чтобы не было утечки
     setTimeout(() => clearInterval(checkInterval), 5000);
   }
 
@@ -266,127 +249,119 @@ export class VoteComponent implements OnInit, AfterViewInit {
     }
   }
 
-  private readonly DRAG_ACTIVATION_THRESHOLD = 40;  // пикселей — обычно 8–20
+  private readonly DRAG_ACTIVATION_THRESHOLD = 10;
+  private readonly VELOCITY_THRESHOLD = 0.55; // px/ms
 
-  
-  private startY = 0;
-  private hasExceededThreshold = false;
+  private swipeAbort?: AbortController;
+  private pointerId: number | null = null;
+  private dragStartX = 0;
+  private dragStartY = 0;
+  private dragStartTime = 0;
+  private dragLocked: 'horizontal' | 'vertical' | null = null;
+
+  private getSwipeThreshold(): number {
+    const width = this.photoContainer?.nativeElement?.offsetWidth || window.innerWidth;
+    return Math.max(120, width * 0.28);
+  }
 
   // === SWIPE GESTURES ===
-  private setupSwipeGestures(): void {    
-    const isFinePointer = window.matchMedia('(pointer: fine)').matches;
+  private setupSwipeGestures(): void {
+    if (this.swipeAbort) return; // уже настроено
+    const element = this.photoContainer?.nativeElement;
+    if (!element) return;
 
-    //const element = this.photoContainer?.nativeElement;
-    //if (!element) return;
-    // ВАЖНО: используем весь active-card для свайпа, а не только photo-wrapper
-    const element = document.querySelector('.active-card') as HTMLElement;
-    if (!element) {
-      console.warn('active-card not found, retrying...');
-      setTimeout(() => this.setupSwipeGestures(), 100);
-      return;
-    }
-
-    // 🔥 ПРОВЕРКА: игнорируем клики по нижней навигации
+    const isFinePointer = window.matchMedia('(pointer: fine)').matches && !('ontouchstart' in window);
     const shouldIgnoreEvent = (e: Event): boolean => {
-      const target = e.target as HTMLElement;
-      // Игнорируем клики по bottom-nav и всему внутри него
-      if (target.closest('.bottom-nav') || target.closest('app-bottom-nav')) {
-        return true;
-      }
-      // Игнорируем клики по Material Menu
-      if (target.closest('.mat-mdc-menu-panel') || target.closest('.cdk-overlay-container')) {
-        return true;
-      }
+      const target = e.target as HTMLElement | null;
+      if (!target) return false;
+      if (target.closest('.bottom-nav') || target.closest('app-bottom-nav')) return true;
+      if (target.closest('.mat-mdc-menu-panel') || target.closest('.cdk-overlay-container')) return true;
+      if (target.closest('.card-actions') || target.closest('.self-preview-bar')) return true;
+      if (target.closest('button, a, input, textarea, select, [role="button"]')) return true;
       return false;
     };
 
-    const startDrag = (x: number, e: Event) => {
-      if (isFinePointer) {        
-        return;
-      }
+    const abort = new AbortController();
+    const { signal } = abort;
+    this.swipeAbort = abort;
 
-      // 🔥 Проверяем перед стартом свайпа
-      if (shouldIgnoreEvent(e)) {
-        console.log('Ignoring swipe: clicked on nav element');
-        return;
-      }
+    const finishPointer = (pointerId: number): boolean => {
+      if (this.pointerId !== pointerId) return false;
+      this.pointerId = null;
+      return true;
+    };
 
-      const isFull = this.isFullscreen();
-      
-      if (isFull) return;
-      if (this.isAnimating() || this.profiles().length < 2) return;
-      this.isDragging.set(true);
+    element.addEventListener('pointerdown', (e: PointerEvent) => {
+      if (isFinePointer && e.pointerType === 'mouse') return;
+      if (e.button !== 0) return;
+      if (shouldIgnoreEvent(e)) return;
+      if (this.isFullscreen()) return;
+      if (this.isAnimating() || this.exitingProfile()) return;
+      if (!this.profiles()[0]) return;
+
+      this.pointerId = e.pointerId;
+      this.dragStartX = e.clientX;
+      this.dragStartY = e.clientY;
+      this.dragStartTime = performance.now();
+      this.dragLocked = null;
       this.dragDelta.set(0);
-      this.startX = x;
+      // Pointer capture берём только после горизонтального lock, чтобы не ломать вертикальный скролл.
+    }, { signal, passive: true });
 
-      
-    };
+    element.addEventListener('pointermove', (e: PointerEvent) => {
+      if (this.pointerId !== e.pointerId) return;
+      if (this.isAnimating() || this.exitingProfile() || this.isFullscreen()) return;
 
-    const moveDrag = (x: number) => {
-      if (isFinePointer) {        
+      const dx = e.clientX - this.dragStartX;
+      const dy = e.clientY - this.dragStartY;
+
+      if (!this.dragLocked) {
+        if (Math.abs(dx) < this.DRAG_ACTIVATION_THRESHOLD && Math.abs(dy) < this.DRAG_ACTIVATION_THRESHOLD) return;
+        this.dragLocked = Math.abs(dx) >= Math.abs(dy) ? 'horizontal' : 'vertical';
+        if (this.dragLocked === 'horizontal') {
+          this.isDragging.set(true);
+          try { element.setPointerCapture(e.pointerId); } catch { /* noop */ }
+        }
+      }
+
+      if (this.dragLocked !== 'horizontal') return;
+      this.dragDelta.set(dx);
+      e.preventDefault();
+    }, { signal, passive: false });
+
+    const endDrag = (e: PointerEvent) => {
+      if (!finishPointer(e.pointerId)) return;
+      if (this.dragLocked !== 'horizontal') {
+        this.dragLocked = null;
+        this.isDragging.set(false);
+        this.dragDelta.set(0);
         return;
       }
-      if (this.isFullscreen()) return;
-      
-      if (this.isAnimating()) return;
 
-      const deltaX = x - this.startX;
+      const dx = e.clientX - this.dragStartX;
+      const dt = Math.max(1, performance.now() - this.dragStartTime);
+      const velocityX = dx / dt;
+      const threshold = this.getSwipeThreshold();
+      const shouldCommit = Math.abs(dx) > threshold || Math.abs(velocityX) > this.VELOCITY_THRESHOLD;
 
-      if (!this.hasExceededThreshold) {
-        if (Math.abs(deltaX) < this.DRAG_ACTIVATION_THRESHOLD) {
-          return;
-        }
-        this.hasExceededThreshold = true;        
-      }
-
-      this.dragDelta.set(deltaX);
-    };
-
-    const endDrag = () => {
-      
-      if (this.isFullscreen()) return;
-      if (!this.isDragging()) return;
-
-      const delta = this.dragDelta();
       this.isDragging.set(false);
+      this.dragLocked = null;
+      this.dragDelta.set(0);
 
-      // ВЫЧИСЛЯЕМ ПОРОГ: 25-30% от ширины экрана обычно достаточно для комфортного свайпа.
-      // Если вы хотите именно "пол-экрана", используйте 0.5
-      const dynamicThreshold = window.innerWidth * 0.3;
-
-      if (delta > dynamicThreshold) {
-        this.performSwipe('right');
-      } else if (delta < -dynamicThreshold) {
-        this.performSwipe('left');
-      } else {        
-        // Возврат с анимацией
-        this.dragDelta.set(0);
+      if (shouldCommit && Math.abs(dx) > 0) {
+        const direction = dx > 0 ? 'right' : 'left';
+        if (direction === 'right') this.onLikeClick();
+        else this.onDislikeClick();
       }
-      this.hasExceededThreshold = false;
     };
 
-    // Touch
-    element.addEventListener('touchstart', (e: TouchEvent) => {
-      startDrag(e.touches[0].clientX, e);
-    }, { passive: true });
-
-    element.addEventListener('touchmove', (e: TouchEvent) => {
-      moveDrag(e.touches[0].clientX);
-    }, { passive: true });
-
-    element.addEventListener('touchend', endDrag);
-    element.addEventListener('touchcancel', endDrag);
-
-    // Mouse
-    element.addEventListener('mousedown', (e: MouseEvent) => {
-      startDrag(e.clientX, e);
-    });
-
-    document.addEventListener('mousemove', (e: MouseEvent) => {
-      moveDrag(e.clientX);
-    });
-
-    document.addEventListener('mouseup', endDrag);
+    element.addEventListener('pointerup', endDrag, { signal, passive: true });
+    element.addEventListener('pointercancel', (e: PointerEvent) => {
+      if (!finishPointer(e.pointerId)) return;
+      this.dragLocked = null;
+      this.isDragging.set(false);
+      this.dragDelta.set(0);
+    }, { signal, passive: true });
   }
 
   // vote.component.ts — замените setupClickDelegation на это:
@@ -530,13 +505,11 @@ export class VoteComponent implements OnInit, AfterViewInit {
   // === SWIPE LOGIC ===
 
   performSwipe(direction: 'left' | 'right', needSwipe: boolean = true): void {
-    if (this.isDragging()) return;
+    if (this.isAnimating() || this.exitingProfile()) return;
     const profile = this.profiles()[0];
     if (!profile) return;
 
-    console.log('needSwipe ', needSwipe);
-    
-    // 1. ЗАМОРАЖИВАЕМ текущий профиль для анимации вылета
+    // 1. Замораживаем текущий профиль для анимации вылета.
     this.exitingProfile.set({
       id: profile.id,
       name: profile.name,
@@ -544,30 +517,44 @@ export class VoteComponent implements OnInit, AfterViewInit {
       direction
     });
 
-    // 2. Удаляем из списка - следующий профиль становится profiles()[0]
+    // 2. Удаляем из списка - следующий профиль становится profiles()[0].
     this.profileService.removeTopProfile(direction === 'right', needSwipe);
     this.currentPhotoIndex.set(0);
     this.overlayTheme.set(null);
     this.imageLoaded.set(false);
     this.dragDelta.set(0);
+    this.isDragging.set(false);
 
-    // 3. Запускаем анимацию вылета
+    // 3. Анимируем вылет. Завершение берём из animation.finished (без таймера).
     this.isAnimating.set(true);
-    this.exitDelta.set(0);
+    const width = this.photoContainer?.nativeElement?.offsetWidth || window.innerWidth;
+    const exitX = direction === 'right' ? width + 140 : -(width + 140);
+    this.exitDelta.set(exitX);
 
-    // Форсируем reflow затем анимируем
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        this.exitDelta.set(direction === 'right' ? window.innerWidth : -window.innerWidth);
-      });
-    });
-
-    // 4. Сбрасываем после анимации
-    setTimeout(() => {
+    const finish = () => {
       this.isAnimating.set(false);
       this.exitingProfile.set(null);
       this.exitDelta.set(0);
-    }, this.ANIMATION_DURATION);
+    };
+
+    requestAnimationFrame(() => {
+      const exitEl = this.photoContainer?.nativeElement?.querySelector('.exit-photo') as HTMLElement | null;
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (exitEl && typeof exitEl.animate === 'function' && !reduceMotion) {
+        const rotate = exitX * 0.05;
+        const anim = exitEl.animate(
+          [
+            { transform: 'translateX(0px) rotate(0deg)', opacity: 1 },
+            { transform: `translateX(${exitX}px) rotate(${rotate}deg)`, opacity: 0.85 }
+          ],
+          { duration: this.ANIMATION_DURATION, easing: 'cubic-bezier(0.22, 0.8, 0.2, 1)', fill: 'forwards' }
+        );
+        void anim.finished.then(finish).catch(finish);
+      } else {
+        // Fallback: CSS transition уже привязан к exitDelta/getExitTransform().
+        setTimeout(finish, reduceMotion ? 0 : this.ANIMATION_DURATION);
+      }
+    });
   }
 
   // === STYLES ===
@@ -579,15 +566,41 @@ export class VoteComponent implements OnInit, AfterViewInit {
   }
 
   getCurrentTransform(): string {
+    if (this.exitingProfile()) return '';
     if (!this.isDragging()) return '';
     const delta = this.dragDelta();
     const rotate = delta * 0.05;
     return `translateX(${delta}px) rotate(${rotate}deg)`;
   }
 
+  /** Прогресс свайпа 0..1: управляет "всплытием" следующей карточки. */
+  getNextCardProgress(): number {
+    if (this.exitingProfile()) return 1;
+    if (!this.isDragging()) return 0;
+    return Math.min(Math.abs(this.dragDelta()) / this.getSwipeThreshold(), 1);
+  }
+
+  getNextCardTransform(): string {
+    const p = this.getNextCardProgress();
+    const scale = 0.94 + 0.06 * p;
+    const translateY = 12 * (1 - p);
+    return `scale(${scale}) translateY(${translateY}px)`;
+  }
+
+  getNextCardOpacity(): number {
+    return 0.6 + 0.4 * this.getNextCardProgress();
+  }
+
+  getNextCardFilter(): string {
+    const p = this.getNextCardProgress();
+    const blur = 1.5 * (1 - p);
+    const brightness = 0.82 + 0.18 * p;
+    return `blur(${blur}px) brightness(${brightness})`;
+  }
+
   getOverlayOpacity(): number {
     const delta = Math.abs(this.isDragging() ? this.dragDelta() : this.exitDelta());
-    return Math.min(delta / this.SWIPE_THRESHOLD, 1) * 0.9;
+    return Math.min(delta / this.getSwipeThreshold(), 1) * 0.9;
   }
 
   // === ACTIONS ===
