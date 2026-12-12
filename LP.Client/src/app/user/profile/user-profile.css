@@ -187,9 +187,9 @@ mat-icon {
 .chips-wrapper {
   display: flex;
   flex-wrap: wrap;
-  //gap: 8px;
+  /*gap: 8px;*/
   flex: 1;
-  //padding-left: 8px;
+  /*padding-left: 8px;*/
   align-items: center;
 }
 

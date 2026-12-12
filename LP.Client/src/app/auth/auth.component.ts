@@ -350,9 +350,13 @@ export class AuthComponent implements AfterViewInit, OnInit, OnDestroy {
           this.isLoading = false;
           console.error('Ошибка регистрации:', error);
           this.trackRegistrationGoal(error?.error?.accountCreated ? 'registration_email_failed' : 'registration_failed');
-          const message = error?.error?.message || 'Не удалось завершить регистрацию. Попробуйте ещё раз.';
+          const isNetworkError = error?.status === 0 || error?.name === 'TypeError' || /failed to fetch|networkerror|load failed/i.test(String(error?.error?.message ?? error?.message ?? ''));
+          const serverMessage = typeof error?.error?.message === 'string' ? error.error.message : '';
+          const message = (isNetworkError && !error?.error?.accountCreated)
+            ? 'Не удалось связаться с сервером. Проверьте интернет-соединение и попробуйте ещё раз.'
+            : (serverMessage || 'Не удалось завершить регистрацию. Попробуйте ещё раз.');
           this.toast.error(message);
-          if (error?.error?.accountCreated) {
+          if (error?.error?.accountCreated || isNetworkError) {
             this.registerErrorMessage = message;
           }
         }
