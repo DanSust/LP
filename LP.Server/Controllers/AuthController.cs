@@ -225,12 +225,12 @@ namespace LP.Server.Controllers
                 catch (Exception ex)
                 {
                     Console.WriteLine($"Registration confirmation email error for user {user.UserId}: {ex.Message}");
-                    return StatusCode(StatusCodes.Status503ServiceUnavailable, new
-                    {
-                        success = false,
-                        accountCreated = true,
-                        message = "Аккаунт создан, но письмо подтверждения не отправлено. Свяжитесь с поддержкой, чтобы завершить регистрацию."
-                    });
+                    //return StatusCode(StatusCodes.Status503ServiceUnavailable, new
+                    //{
+                    //    success = true,
+                    //    accountCreated = true,
+                    //    message = "Аккаунт создан, но письмо подтверждения не отправлено. Свяжитесь с поддержкой, чтобы завершить регистрацию."
+                    //});
                 }
 
                 return Ok(new

@@ -332,16 +332,27 @@ export class AuthComponent implements AfterViewInit, OnInit, OnDestroy {
       this.registerErrorMessage = null;
       this.trackRegistrationGoal('registration_submit');
       const { email, password } = this.registerForm.value;
-      this.authService.register(email.trim(), password).subscribe({
+      const normalizedEmail = email.trim();
+      this.authService.register(normalizedEmail, password).subscribe({
         next: (response: any) => {
-          this.isLoading = false;
           if (response.success ?? response.Success) {
             this.registerErrorMessage = null;
             this.trackRegistrationGoal('registration_created');
             this.toast.success(response.message || 'Аккаунт создан. Проверьте почту и подтвердите email.');
-            this.switchTab('login');
+            this.authService.login(normalizedEmail, password, '/profile').subscribe({
+              next: () => {
+                this.isLoading = false;
+              },
+              error: (loginError) => {
+                this.isLoading = false;
+                console.error('Автовход после регистрации не удался:', loginError);
+                this.switchTab('login');
+                this.loginForm.patchValue({ email: normalizedEmail });
+              }
+            });
           } else {
-            const message = response.message || 'Не удалось создать аккаунт. Проверьте введённые данные.';
+            this.isLoading = false;
+            const message = response.message || 'Не удалось создать аккаунт. Попробуйте позже.';
             this.toast.error(message);
             this.registerErrorMessage = message;
           }
