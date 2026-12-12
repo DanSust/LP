@@ -346,9 +346,12 @@ namespace LP.Server.Controllers
                 return NotFound(new ResponseDto { Result = false, Message = "Пользователь не найден" });
             }
 
-            await using var tx = await _context.Database.BeginTransactionAsync();
-            try
+            var strategy = _context.Database.CreateExecutionStrategy();
+            await strategy.ExecuteAsync(async () =>
             {
+                await using var tx = await _context.Database.BeginTransactionAsync();
+                try
+                {
                 // Фото: удаляем файлы с диска
                 var userDir = Path.Combine(_env.ContentRootPath, "..", "img", userId.ToString());
                 if (Directory.Exists(userDir))
@@ -387,11 +390,12 @@ namespace LP.Server.Controllers
 
                 await tx.CommitAsync();
             }
-            catch
-            {
-                await tx.RollbackAsync();
-                throw;
-            }
+                catch
+                {
+                    await tx.RollbackAsync();
+                    throw;
+                }
+            });
 
             await HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
             Response.Cookies.Delete("UserId", new CookieOptions

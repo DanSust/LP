@@ -54,9 +54,13 @@ export class UserPhoto extends BaseComponent {
   baseURL = "";
   readonly maxPhotos = 5;
 
-  /** Перемещаемая квадратная рамка на первой фотографии. */
+  /** Кадр аватара на первом фото. */
   cropFrame: CropFrame | null = null;
-  private cropDrag: CropDrag | null = null;
+  cropDrag: CropDrag | null = null;
+
+  get isCropDragging(): boolean {
+    return this.cropDrag !== null;
+  }
 
   constructor(
     private http: HttpClient,

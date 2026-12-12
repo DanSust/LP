@@ -21,7 +21,9 @@
          (pointerdown)="onCropPointerDown($event)"
          (pointermove)="onCropPointerMove($event)"
          (pointerup)="onCropPointerUp($event)"
-         (pointercancel)="onCropPointerUp($event)">
+         (pointercancel)="onCropPointerUp($event)"
+         (mousedown)="$event.stopPropagation()"
+         (touchstart)="$event.stopPropagation()">
       <mat-icon class="crop-avatar-icon"
                 fontIcon="crop"
                 title="Сделать аватар"
