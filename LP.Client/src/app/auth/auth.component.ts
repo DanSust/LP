@@ -39,6 +39,7 @@ export class AuthComponent implements AfterViewInit, OnInit, OnDestroy {
   public activeTab: 'login' | 'register' | 'forgot' = 'login';
   public isLoading = false;
   public registerErrorMessage: string | null = null;
+  public registerFormStartedAt = Date.now();
   get acceptTerms() { return this.registerForm.get('acceptTerms'); }
 
 
@@ -331,9 +332,9 @@ export class AuthComponent implements AfterViewInit, OnInit, OnDestroy {
       this.isLoading = true;
       this.registerErrorMessage = null;
       this.trackRegistrationGoal('registration_submit');
-      const { email, password } = this.registerForm.value;
+      const { email, password, website } = this.registerForm.value;
       const normalizedEmail = email.trim();
-      this.authService.register(normalizedEmail, password).subscribe({
+      this.authService.register(normalizedEmail, password, website || '', this.registerFormStartedAt).subscribe({
         next: (response: any) => {
           if (response.success ?? response.Success) {
             this.registerErrorMessage = null;

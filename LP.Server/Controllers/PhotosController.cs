@@ -45,15 +45,50 @@ namespace LP.Server.Controllers
 
         [Authorize]
         [HttpGet("list")]
-        //[ResponseCache(Duration = 60)] // Cache for 1 minute
         public async Task<IActionResult> GetImageList()
         {
-            var favor = await _context.PhotoMain.Where(x => x.User.Id == UserId).Select(f => f.PhotoId).ToListAsync();
-            var res = await _context.Photos.Where(x => x.User.Id == UserId).Take(20).ToListAsync();
-            var orderList = res
-                .OrderByDescending(x => favor.Contains(x.Id))
+            var favoritePhotoIds = await _context.PhotoMain
+                .Where(x => x.User.Id == UserId)
+                .Select(x => x.PhotoId)
+                .ToListAsync();
+
+            var photos = await _context.Photos
+                .Where(x => x.User.Id == UserId)
+                .ToListAsync();
+
+            var result = photos
+                .Select(photo => new
+                {
+                    Photo = photo,
+                    IsFavorite = favoritePhotoIds.Contains(photo.Id),
+                    CreatedAt = GetFileCreationTimeUtc(photo)
+                })
+                .OrderByDescending(x => x.IsFavorite)
+                .ThenByDescending(x => x.CreatedAt)
+                .Take(20)
+                .Select(x => x.Photo)
                 .ToList();
-            return Ok(res);
+
+            return Ok(result);
+        }
+
+        private DateTime GetFileCreationTimeUtc(Photo photo)
+        {
+            var filePath = photo.Path;
+
+            if (string.IsNullOrWhiteSpace(filePath) || !System.IO.File.Exists(filePath))
+            {
+                filePath = Path.Combine(
+                    _env.ContentRootPath,
+                    "..",
+                    "img",
+                    UserId.ToString(),
+                    photo.Id.ToString("D"));
+            }
+
+            return System.IO.File.Exists(filePath)
+                ? System.IO.File.GetCreationTimeUtc(filePath)
+                : DateTime.MinValue;
         }
 
         [AllowAnonymous]

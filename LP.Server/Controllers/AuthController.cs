@@ -129,6 +129,29 @@ namespace LP.Server.Controllers
 		}
 
         private sealed record LoginAttemptInfo(int Count, DateTimeOffset? LockoutUntil);
+        private sealed record RateLimitInfo(int Count, DateTimeOffset WindowEndsAt);
+
+        private bool IsRateLimited(string key, int maxAttempts, TimeSpan window)
+        {
+            if (!_cache.TryGetValue<RateLimitInfo>(key, out var info) || info == null)
+                return false;
+            if (info.WindowEndsAt <= DateTimeOffset.UtcNow)
+                return false;
+            return info.Count >= maxAttempts;
+        }
+
+        private void RegisterAttempt(string key, TimeSpan window)
+        {
+            var now = DateTimeOffset.UtcNow;
+            if (_cache.TryGetValue<RateLimitInfo>(key, out var info) && info != null && info.WindowEndsAt > now)
+            {
+                _cache.Set(key, new RateLimitInfo(info.Count + 1, info.WindowEndsAt), info.WindowEndsAt);
+                return;
+            }
+
+            var endsAt = now.Add(window);
+            _cache.Set(key, new RateLimitInfo(1, endsAt), endsAt);
+        }
 
         [AllowAnonymous]
         [HttpPost("login")]
@@ -195,13 +218,46 @@ namespace LP.Server.Controllers
         }
 
         [HttpPost("register")]
-        public async Task<ActionResult<AuthResponse>> Register([FromBody] LoginModel model)
+        public async Task<ActionResult<AuthResponse>> Register([FromBody] RegisterModel model)
         {
             try
             {
                 var email = model.Username?.Trim().ToLowerInvariant();
                 if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(model.Password))
                     return BadRequest(new { success = false, message = "Укажите email и пароль." });
+
+                // Honeypot: bots often fill hidden fields.
+                if (!string.IsNullOrWhiteSpace(model.Website))
+                {
+                    return BadRequest(new { success = false, message = "Не удалось завершить регистрацию. Попробуйте ещё раз." });
+                }
+
+                // Minimal fill-time check (only when client provided timestamp).
+                if (model.FormStartedAtUnixMs.HasValue)
+                {
+                    var startedAt = DateTimeOffset.FromUnixTimeMilliseconds(model.FormStartedAtUnixMs.Value);
+                    var elapsed = DateTimeOffset.UtcNow - startedAt;
+                    if (elapsed < TimeSpan.FromSeconds(3) || elapsed > TimeSpan.FromHours(2))
+                    {
+                        // allow small client clock skew into the future
+                        if (!(elapsed < TimeSpan.Zero && elapsed > TimeSpan.FromMinutes(-2)))
+                        {
+                            return BadRequest(new { success = false, message = "Не удалось завершить регистрацию. Обновите страницу и попробуйте ещё раз." });
+                        }
+                    }
+                }
+
+                // Simple per-IP / per-email rate limit.
+                var ip = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+                var ipKey = $"register-attempts:ip:{ip}";
+                var emailKey = $"register-attempts:email:{email}";
+                if (IsRateLimited(ipKey, 10, TimeSpan.FromMinutes(30)) || IsRateLimited(emailKey, 5, TimeSpan.FromMinutes(30)))
+                {
+                    return StatusCode(StatusCodes.Status429TooManyRequests, new { success = false, message = "Слишком много попыток регистрации. Попробуйте позже." });
+                }
+
+                RegisterAttempt(ipKey, TimeSpan.FromMinutes(30));
+                RegisterAttempt(emailKey, TimeSpan.FromMinutes(30));
 
                 var user = await _service.RegisterAsync(email, model.Password);
 

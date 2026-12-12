@@ -100,10 +100,12 @@ export class AuthService {
     //this.router.navigate(['/profile']);
   }
 
-  register(email: string, password: string): Observable<{ Success: boolean; message: string; userId?: string }> {
+  register(email: string, password: string, website = '', formStartedAtUnixMs?: number): Observable<{ Success: boolean; message: string; userId?: string }> {
     return this.http.post<{ Success: boolean; message: string; userId?: string }>(this.baseUrl + '/auth/register', {
       username: email,
-      password
+      password,
+      website,
+      formStartedAtUnixMs
     });
   }
 
