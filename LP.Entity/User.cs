@@ -18,7 +18,8 @@ namespace LP.Entity
         public byte[]? PasswordHash { get; set; }
         [StringLength(150)]
         public DateOnly Birthday { get; set; }
-        public Boolean? Sex { get; set; } = null;
+        // По умолчанию считаем пользователя мужчиной (false), чтобы Sex не оставался null.
+        public Boolean? Sex { get; set; } = false;
         public DateTime? Created { get; set; } = null;
         public string? Provider { get; set; } = string.Empty;
         public string? ProviderId { get; set; } = string.Empty;

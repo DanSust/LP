@@ -699,7 +699,8 @@ namespace LP.Server.Controllers
             var user = await _context.Users.FindAsync(id);
             if (user == null) return NotFound();
 
-            user.Sex = !user.Sex;
+            // null (у старых пользователей) трактуем как false, иначе !null снова даёт null.
+            user.Sex = !(user.Sex ?? false);
             await _context.SaveChangesAsync();
 
             return Ok(new ResponseDto { Result = true, Message = "данные сохранены" });
