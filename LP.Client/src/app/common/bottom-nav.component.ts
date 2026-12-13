@@ -39,9 +39,9 @@ export class BottomNavComponent implements OnInit, OnDestroy {
     const unreadCount = this.totalUnreadCount();
 
     return [
-      { label: 'Главная', icon: 'home', route: '/match' },
+      { label: 'Главная', icon: 'favorite', route: '/match' },
       { label: 'Поиск', icon: 'search', route: '/search' },
-      { label: 'Симпатии', icon: 'favorite', route: '/vote' },
+      { label: 'Симпатии', icon: 'style', route: '/vote' },
       // Присваиваем актуальное значение здесь
       { label: 'Чат', icon: 'chat', route: '/chat', badge: unreadCount },
       { label: 'Ещё', icon: 'more_vert', route: '' }
