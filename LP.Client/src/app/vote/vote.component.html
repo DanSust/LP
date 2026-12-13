@@ -133,7 +133,12 @@
         @if (overlayTheme() || !(profile.photoUrls && profile.photoUrls.length > 0)) {
         <div class="profile-header-overlay"
              [ngClass]="overlayThemeClass || 'photo-icon--light'">
-          <h3>{{ profile.name }} </h3>
+          <h3>
+            @if (isOnline(profile.id)) {
+            <span class="online-indicator" title="Онлайн" aria-label="Онлайн"></span>
+            }
+            {{ profile.name }}            
+          </h3>
           <h3 style="text-align: right">
             {{ profile.age }}
             <!--<mat-icon>{{ profile.sex === false ? 'elderly' : 'elderly_woman' }}</mat-icon>-->

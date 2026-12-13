@@ -1,5 +1,6 @@
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { MatIconModule } from '@angular/material/icon';
 import { ChatService, Chat } from './../services/ChatService';
 import { UserAvatarComponent } from './../avatar/user-avatar.component ';
 import { NavigationEnd, Router } from '@angular/router';
@@ -10,7 +11,7 @@ import { ChatExpiry, getEmptyChatExpiry } from './chat-expiry';
 @Component({
   selector: 'app-chat-list',
   standalone: true,
-  imports: [CommonModule, UserAvatarComponent],
+  imports: [CommonModule, MatIconModule, UserAvatarComponent],
   templateUrl: './chat-list.component.html',
   styleUrl: './chat-list.component.scss'
 })

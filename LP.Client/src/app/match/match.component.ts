@@ -94,6 +94,7 @@ export class MatchComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   ngOnInit() {
+    scroll(0, 0);
     const savedState = this.pageStateService.getState('match');
     const savedCategory = savedState?.category as TabType | undefined;
     const canRestore = !!savedState

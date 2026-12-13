@@ -1046,3 +1046,25 @@
     font-weight: 500;
   }
 }
+
+.online-indicator {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-left: 8px;
+  border-radius: 50%;
+  background: #35d07f;
+  vertical-align: middle;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85), 0 0 6px rgba(53, 208, 127, 0.8);
+  animation: online-pulse 2s ease-in-out infinite;
+}
+
+@keyframes online-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85), 0 0 6px rgba(53, 208, 127, 0.8);
+  }
+  50% {
+    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85), 0 0 12px rgba(53, 208, 127, 1);
+  }
+}

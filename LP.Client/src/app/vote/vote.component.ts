@@ -27,6 +27,7 @@ import { Observable, Subscription } from 'rxjs';
 import { SplashScreenComponent } from './../splash/splash.component';
 import { PageStateService } from '../services/PageStateService';
 import { PhotoIconTheme, photoIconClass, pickIconTheme } from '../common/photo-icon-theme';
+import { UserStatusService } from '../services/UserStatusService';
 
 interface ExitingProfile {
   id: string;
@@ -48,6 +49,7 @@ export class VoteComponent implements OnInit, AfterViewInit {
   chatService = inject(ChatService);
   authService = inject(AuthService);
   pageStateService = inject(PageStateService);
+  userStatusService = inject(UserStatusService);
 
   userId?: string = '';
   imageLoaded = signal(false);
@@ -98,6 +100,11 @@ export class VoteComponent implements OnInit, AfterViewInit {
   private readonly ANIMATION_DURATION = 500;
 
   getAgeWord = getAgeWord;
+
+  /** Онлайн-статус пользователя из чата (SignalR). */
+  isOnline(profileId: string): boolean {
+    return !!profileId && this.userStatusService.onlineUsers().has(profileId);
+  }
 
   /** Есть ли у профиля данные, которые стоит показывать в блоке «Детали». */
   hasProfileDetails(profile: Profile): boolean {

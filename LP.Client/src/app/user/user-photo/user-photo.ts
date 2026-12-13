@@ -269,11 +269,18 @@ export class UserPhoto extends BaseComponent {
     moveItemInArray(this.items, event.previousIndex, event.currentIndex);
     // Первая фотография могла измениться — пересчитываем рамку под неё.
     setTimeout(() => this.refreshCropFrame(), 0);
-    console.log(this.items[event.previousIndex].id);
-    console.log(this.items[event.currentIndex].id);
-    console.log(this.base);
-    this.http.post(this.base + '/Photos/order/' + this.items[event.currentIndex].id, null, { withCredentials: true })
-      .subscribe(() => { this.isSaving = false; });
+
+    // Сохраняем полный порядок: первое фото становится главным.
+    const ids = this.items.map(item => item.id);
+    this.http.post(this.base + '/Photos/reorder', ids, { withCredentials: true })
+      .subscribe({
+        next: () => { this.isSaving = false; },
+        error: err => {
+          console.error('Не удалось сохранить порядок фото', err);
+          this.isSaving = false;
+          this.toast.error('Не удалось сохранить порядок фото');
+        }
+      });
   }
 
   // On file Select

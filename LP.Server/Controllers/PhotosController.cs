@@ -56,20 +56,70 @@ namespace LP.Server.Controllers
                 .Where(x => x.User.Id == UserId)
                 .ToListAsync();
 
+            // Пользовательский порядок фото, сохранённый после drag&drop.
+            var savedOrder = ReadPhotoOrder();
+            var orderIndex = new Dictionary<Guid, int>();
+            for (var i = 0; i < savedOrder.Count; i++)
+            {
+                orderIndex[savedOrder[i]] = i;
+            }
+
             var result = photos
                 .Select(photo => new
                 {
                     Photo = photo,
                     IsFavorite = favoritePhotoIds.Contains(photo.Id),
+                    OrderIndex = orderIndex.TryGetValue(photo.Id, out var idx) ? idx : int.MaxValue,
                     CreatedAt = GetFileCreationTimeUtc(photo)
                 })
                 .OrderByDescending(x => x.IsFavorite)
+                .ThenBy(x => x.OrderIndex)
                 .ThenByDescending(x => x.CreatedAt)
                 .Take(20)
                 .Select(x => x.Photo)
                 .ToList();
 
             return Ok(result);
+        }
+
+        /// <summary>Файл с пользовательским порядком фото (id через JSON-массив).</summary>
+        private string PhotoOrderFilePath =>
+            Path.Combine(_env.ContentRootPath, "..", "img", UserId.ToString(), "photo-order.json");
+
+        private List<Guid> ReadPhotoOrder()
+        {
+            try
+            {
+                var path = PhotoOrderFilePath;
+                if (!System.IO.File.Exists(path))
+                    return new List<Guid>();
+
+                var json = System.IO.File.ReadAllText(path);
+                return System.Text.Json.JsonSerializer.Deserialize<List<Guid>>(json) ?? new List<Guid>();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Не удалось прочитать порядок фото пользователя {UserId}", UserId);
+                return new List<Guid>();
+            }
+        }
+
+        private void WritePhotoOrder(IEnumerable<Guid> ids)
+        {
+            try
+            {
+                var path = PhotoOrderFilePath;
+                var dir = Path.GetDirectoryName(path);
+                if (!string.IsNullOrEmpty(dir))
+                    Directory.CreateDirectory(dir);
+
+                var json = System.Text.Json.JsonSerializer.Serialize(ids.ToList());
+                System.IO.File.WriteAllText(path, json);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Не удалось сохранить порядок фото пользователя {UserId}", UserId);
+            }
         }
 
         private DateTime GetFileCreationTimeUtc(Photo photo)
@@ -348,6 +398,15 @@ namespace LP.Server.Controllers
             _context.Photos.Add(_photo);
             await _context.SaveChangesAsync();
 
+            // Новое фото добавляем сразу после главного, чтобы оно было видно без прокрутки.
+            var savedOrder = ReadPhotoOrder();
+            if (savedOrder.Count > 0)
+            {
+                savedOrder.Remove(_id);
+                savedOrder.Insert(Math.Min(1, savedOrder.Count), _id);
+                WritePhotoOrder(savedOrder);
+            }
+
             return Ok(new { userId = _photo.User.Id, id = _photo.Id, addedToScroll = userPhotoCount == 0 });
         }
 
@@ -392,6 +451,13 @@ namespace LP.Server.Controllers
                 });
             }
 
+            // Убираем удалённое фото из сохранённого порядка.
+            var savedOrder = ReadPhotoOrder();
+            if (savedOrder.Remove(id))
+            {
+                WritePhotoOrder(savedOrder);
+            }
+
             return Ok(id);
         }
 
@@ -409,6 +475,42 @@ namespace LP.Server.Controllers
             await _context.SaveChangesAsync();
 
             return Ok(id);
+        }
+
+        /// <summary>
+        /// Сохраняет полный порядок фотографий после drag&amp;drop.
+        /// Первое фото в списке становится главным (с рамкой/аватаром).
+        /// </summary>
+        [Authorize]
+        [HttpPost("reorder")]
+        public async Task<IActionResult> Reorder([FromBody] List<Guid>? ids)
+        {
+            if (ids == null || ids.Count == 0)
+                return BadRequest(new { error = "Пустой список фотографий." });
+
+            var user = await _context.Users.FindAsync(UserId);
+            if (user == null) return Unauthorized();
+
+            var userPhotoIds = await _context.Photos
+                .Where(x => x.User.Id == user.Id)
+                .Select(x => x.Id)
+                .ToListAsync();
+
+            var valid = new HashSet<Guid>(userPhotoIds);
+            var ordered = ids.Where(valid.Contains).Distinct().ToList();
+            // Добавляем фото, которые клиент не прислал, чтобы не потерять порядок.
+            ordered.AddRange(userPhotoIds.Where(id => !ordered.Contains(id)));
+
+            if (ordered.Count == 0)
+                return BadRequest(new { error = "Нет фотографий для сортировки." });
+
+            WritePhotoOrder(ordered);
+
+            await _context.PhotoMain.Where(x => x.User.Id == user.Id).ExecuteDeleteAsync();
+            _context.PhotoMain.Add(new PhotoMain() { PhotoId = ordered[0], User = user });
+            await _context.SaveChangesAsync();
+
+            return Ok(ordered);
         }
 
         [Authorize]

@@ -41,6 +41,13 @@
         </div>
       </div>
       }
+
+      @if (!chatService.isLoadingChats() && chats().length === 0) {
+      <div class="empty-chats">
+        <mat-icon>person_off</mat-icon>
+        <span>Вы немногословны</span>
+      </div>
+      }
     </div>
   </div>
 </div>
