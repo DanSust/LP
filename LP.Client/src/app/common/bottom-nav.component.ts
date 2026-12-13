@@ -41,7 +41,7 @@ export class BottomNavComponent implements OnInit, OnDestroy {
     return [
       { label: 'Главная', icon: 'favorite', route: '/match' },
       { label: 'Поиск', icon: 'search', route: '/search' },
-      { label: 'Симпатии', icon: 'style', route: '/vote' },
+      { label: 'Шанс', icon: 'style', route: '/vote' },
       // Присваиваем актуальное значение здесь
       { label: 'Чат', icon: 'chat', route: '/chat', badge: unreadCount },
       { label: 'Ещё', icon: 'more_vert', route: '' }

@@ -86,7 +86,11 @@
     width: 24px;
     height: 24px;
     line-height: 24px;
-    transition: filter 0.2s ease;
+    transition: filter 0.2s ease, transform 0.2s ease;
+
+    &.rotate-180 {
+      transform: rotate(180deg);
+    }
   }
 }
 
