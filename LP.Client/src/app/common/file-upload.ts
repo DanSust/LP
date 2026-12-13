@@ -1,6 +1,7 @@
 import { Component, ViewEncapsulation, EventEmitter, Inject, Output, ElementRef, ViewChild } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { NgxFileDropEntry, FileSystemFileEntry, NgxFileDropModule } from 'ngx-file-drop';
+import { finalize } from 'rxjs/operators';
 import { API_BASE_URL } from './../app.config'; //'../../main';
 
 @Component({
@@ -15,6 +16,10 @@ export class FileUploadComponent {
   public files: NgxFileDropEntry[] = [];
   @Output() fileUploaded = new EventEmitter<any>();
   @ViewChild('fileInput') fileInput!: ElementRef<HTMLInputElement>;
+
+  /** Показывать ли круговую анимацию ожидания (загрузка одного или нескольких фото). */
+  isUploading = false;
+  private uploadsInProgress = 0;
 
   constructor(
     private http: HttpClient,
@@ -40,12 +45,26 @@ export class FileUploadComponent {
     const formData = new FormData();
     formData.append('file', file, file.name);
 
+    // Учитываем каждый файл отдельно: при загрузке нескольких фото
+    // анимация должна исчезнуть только после завершения последнего.
+    this.uploadsInProgress++;
+    this.isUploading = true;
+
     const upload$ = this.http.post<{ userId: string; id: string }>(this.base + "/Photos/add", formData, { withCredentials: true });
 
-    upload$.subscribe(result => {
-      this.fileUploaded.emit(result);
-      //this.items = [...this.items, result];
-    });
+    upload$
+      .pipe(finalize(() => this.finishUpload()))
+      .subscribe({
+        next: result => this.fileUploaded.emit(result),
+        error: error => console.error('Не удалось загрузить фото', error)
+      });
+  }
+
+  private finishUpload(): void {
+    this.uploadsInProgress = Math.max(0, this.uploadsInProgress - 1);
+    if (this.uploadsInProgress === 0) {
+      this.isUploading = false;
+    }
   }
 
   onFileSelected(event: Event): void {

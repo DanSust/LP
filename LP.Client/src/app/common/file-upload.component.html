@@ -1,7 +1,14 @@
 <ngx-file-drop (onFileDrop)="dropped($event)" (click)="openFileDialog()" height="100%">
   <ng-template ngx-file-drop-content-tmp height="100%">
+    @if (isUploading) {
+    <div class="upload-spinner" role="status" aria-live="polite" aria-label="Загрузка фото">
+      <span class="spinner" aria-hidden="true"></span>
+      <span class="upload-spinner-text">Загружаем фото…</span>
+    </div>
+    } @else {
     <span class="drop-text">Перетащите сюда файлы или нажмите для выбора<br><br>
     Первое фото - это ваш аватар</span>
+    }
   </ng-template>
 </ngx-file-drop>
 

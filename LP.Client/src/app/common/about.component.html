@@ -94,7 +94,7 @@
     <div class="about-links">
       <a routerLink="/events">События и встречи</a>
       <a routerLink="/journal">Журнал Made4Love</a>
-      <a routerLink="/auth">Создать анкету</a>
+      <a routerLink="/auth" *ngIf="showRegistrationCta">Создать анкету</a>
       <a href="https://www.tbank-online.com/rm/r_KleMesxktq.SBJniPpglh/jomAj83024" target="_blank" rel="noopener">Поддержать проект</a>
       <a href="/assets/terms.html">Правила сервиса</a>
       <a href="/assets/privacy.html">Политика конфиденциальности</a>

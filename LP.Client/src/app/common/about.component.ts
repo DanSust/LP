@@ -1,6 +1,8 @@
 import { Component, inject } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { Router, RouterModule } from "@angular/router";
+import { toSignal } from "@angular/core/rxjs-interop";
+import { map } from "rxjs/operators";
 import { AuthService } from "../services/AuthService";
 
 @Component({
@@ -16,9 +18,20 @@ export class AboutComponent {
 
   readonly currentYear = new Date().getFullYear();
 
-  /** На /about кнопка создания анкеты не нужна авторизованным пользователям. */
+  /**
+   * Реактивно следим за авторизацией: если локального кэша ещё нет,
+   * статус подтянется с сервера и CTA исчезнет без перезагрузки страницы.
+   */
+  private readonly isAuthenticated = toSignal(
+    this.authService.userId$.pipe(
+      map(userId => !!userId || !!this.authService.getCachedUserId())
+    ),
+    { initialValue: this.authService.isAuthenticated() }
+  );
+
+  /** На /about кнопки создания анкеты не нужны авторизованным пользователям. */
   get showRegistrationCta(): boolean {
-    return !this.isAboutPage || !this.authService.getCachedUserId();
+    return !this.isAuthenticated();
   }
 
   /**
