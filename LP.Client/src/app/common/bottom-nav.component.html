@@ -10,9 +10,9 @@
         [attr.aria-label]="item.label"
         [attr.aria-current]="isActive(item.route) ? 'page' : null">
         <span class="nav-icon">
-          <mat-icon aria-hidden="true"
-                    [fontIcon]="item.icon"
-                    [class.rotate-180]="item.route === '/vote'"></mat-icon>
+          <app-icon aria-hidden="true"
+                    [name]="item.icon"
+                    [class.rotate-180]="item.route === '/vote'"></app-icon>
           @if (item.badge && item.badge > 0) {
             <span class="badge" [class.badge-pulse]="item.badge > 3" aria-hidden="true">
               {{ item.badge > 9 ? '9+' : item.badge }}
@@ -33,7 +33,7 @@
           aria-label="Ещё"
           (mousedown)="$event.stopPropagation()"
           (touchstart)="$event.stopPropagation()">
-          <mat-icon aria-hidden="true" fontIcon="more_vert"></mat-icon>
+          <app-icon name="more_vert" aria-hidden="true"></app-icon>
         </button>
       </div>
     }
@@ -42,22 +42,22 @@
 
 <mat-menu #moreMenu="matMenu" class="bottom-nav-menu" xPosition="before">
   <button mat-menu-item (click)="onAbout()">
-    <mat-icon>info</mat-icon>
+    <app-icon name="info"></app-icon>
     <span>О сайте</span>
   </button>
 
   <button mat-menu-item (click)="onNews()">
-    <mat-icon>event</mat-icon>
+    <app-icon name="event"></app-icon>
     <span>Новости</span>
   </button>
 
   <button mat-menu-item (click)="onProfile()">
-    <mat-icon>person</mat-icon>
+    <app-icon name="person"></app-icon>
     <span>Профиль</span>
   </button>
 
   <button mat-menu-item (click)="onLogout()">
-    <mat-icon>logout</mat-icon>
+    <app-icon name="logout"></app-icon>
     <span>Выйти</span>
   </button>
 </mat-menu>

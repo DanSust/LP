@@ -24,13 +24,13 @@ import { catchError, firstValueFrom, of } from 'rxjs';
 import { ToastService } from '../../common/toast.service';
 import { ConfirmDialogService } from '../../common/confirm-dialog.service';
 import { generateGUID } from '../../common/GUID';
-import { MatIconModule } from '@angular/material/icon';
 import { City, NearestCityResponse } from './../../Interfaces/CityLocation';
 import { LocationService, LocationCoords } from './../../services/LocationService';
 import { SplashScreenComponent } from '../../splash/splash.component';
 import { BaseComponent } from '../../common/base.component';
 import { RouterLink } from '@angular/router';
 
+import { AppIconComponent } from '../../common/app-icon.component';
 /** Город желательно выбрать из списка (объект с id), но для сохранения профиля не обязателен. */
 function townSelectedValidator(control: AbstractControl): ValidationErrors | null {
   const value = control.value;
@@ -68,7 +68,6 @@ interface ProfileCompletion {
     MatProgressSpinnerModule,
     MatSlideToggleModule,
     MatStepperModule,
-    MatIconModule,
     MatButtonModule,
     MatInputModule,
     MatSelectModule,
@@ -81,6 +80,8 @@ interface ProfileCompletion {
     UserPhoto,
     SplashScreenComponent,
     RouterLink
+  ,
+    AppIconComponent
   ]
 })
 

@@ -1,6 +1,5 @@
 import { Component, Inject, PLATFORM_ID } from '@angular/core';
 import { CommonModule, isPlatformBrowser } from '@angular/common';
-import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatButtonModule } from '@angular/material/button';
 import { HttpClient } from '@angular/common/http';
@@ -13,6 +12,7 @@ import { NotificationBellComponent } from './../common/notification-bell.compone
 import { Observable, tap } from 'rxjs';
 import { BaseComponent } from './../common/base.component';
 
+import { AppIconComponent } from '../common/app-icon.component';
 @Component({
   selector: 'foto-scroll-component',
   standalone: true,
@@ -21,8 +21,9 @@ import { BaseComponent } from './../common/base.component';
     RouterLink,
     MatButtonModule,
     MatMenuModule,
-    MatIconModule,
-    NotificationBellComponent],
+    NotificationBellComponent,
+    AppIconComponent
+  ],
   templateUrl: './foto-scroll-component.html',
   styleUrl: './foto-scroll-component.scss'  
 })

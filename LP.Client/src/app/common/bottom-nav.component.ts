@@ -4,11 +4,11 @@ import { Router, NavigationEnd } from '@angular/router';
 import { Subject } from 'rxjs';
 import { takeUntil, filter } from 'rxjs/operators';
 import { ChatService } from '../services/ChatService';
-import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatButtonModule } from '@angular/material/button';
 import { AuthService } from '../services/AuthService';
 
+import { AppIconComponent } from './/app-icon.component';
 interface NavItem {
   label: string;
   icon: string;
@@ -23,7 +23,8 @@ interface NavItem {
     CommonModule,
     MatMenuModule,
     MatButtonModule,
-    MatIconModule],
+    AppIconComponent
+  ],
   templateUrl: './bottom-nav.component.html',
   styleUrls: ['./bottom-nav.component.scss']
 })

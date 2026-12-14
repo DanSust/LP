@@ -1,6 +1,5 @@
 import { Component, Inject, OnInit, HostListener, ElementRef, AfterViewInit, OnDestroy, ViewChild, ChangeDetectorRef, viewChild, ViewEncapsulation } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatButtonModule } from '@angular/material/button';
@@ -29,6 +28,7 @@ import { MatAutocompleteSelectedEvent } from '@angular/material/autocomplete';
 import { generateGUID } from '../common/GUID';
 import { SplashScreenComponent } from '../splash/splash.component';
 
+import { AppIconComponent } from '../common/app-icon.component';
 interface Interest {
   id: string;
   name: string;
@@ -56,7 +56,6 @@ interface SearchFilters {
     RouterLink,
     MatButtonModule,
     MatMenuModule,
-    MatIconModule,
     MatTooltipModule,
     MatSliderModule,
     MatSelectModule,
@@ -68,6 +67,8 @@ interface SearchFilters {
     FormsModule,
     ReactiveFormsModule,
     SplashScreenComponent
+  ,
+    AppIconComponent
   ],
   templateUrl: './search.component.html',
   styleUrl: './search.component.scss'

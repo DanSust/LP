@@ -11,7 +11,6 @@ import {
   AfterViewInit
 } from '@angular/core';
 import { CommonModule, Location } from '@angular/common';
-import { MatIconModule } from '@angular/material/icon';
 import { ProfileService, VoteAgeFilter } from './vote.service';
 import { Profile } from './vote.model';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -29,6 +28,7 @@ import { PageStateService } from '../services/PageStateService';
 import { PhotoIconTheme, photoIconClass, pickIconTheme } from '../common/photo-icon-theme';
 import { UserStatusService } from '../services/UserStatusService';
 
+import { AppIconComponent } from '../common/app-icon.component';
 interface ExitingProfile {
   id: string;
   name: string;
@@ -39,7 +39,9 @@ interface ExitingProfile {
 @Component({
   selector: 'vote-cards',
   standalone: true,
-  imports: [CommonModule, MatIconModule, RatingComponent, SplashScreenComponent],
+  imports: [CommonModule, RatingComponent, SplashScreenComponent,
+    AppIconComponent
+  ],
   templateUrl: './vote.component.html',
   styleUrls: ['./vote.component.scss']
 })

@@ -6,11 +6,11 @@
   <div class="status-bar">
     <div class="status-content">
       <div class="results-count">
-        <mat-icon>people</mat-icon>
+        <app-icon name="people"></app-icon>
         <span>Найдено: {{allImages.length}} {{getPeopleWord(allImages.length)}}</span>
       </div>
       <button class="filter-toggle-btn" (click)="toggleFilters()" title="Показать фильтры">
-        <mat-icon>filter_list</mat-icon>
+        <app-icon name="filter_list"></app-icon>
         <span>Фильтры</span>
       </button>
     </div>
@@ -25,7 +25,7 @@
       <!--<div class="location-header">
     @if (useGeolocation && currentPosition) {
     <div class="geo-status">
-      <mat-icon class="success">check_circle</mat-icon>
+      <app-icon name="check_circle" class="success"></app-icon>
       <span>{{ currentPosition.latitude.toFixed(4) }}, {{ currentPosition.longitude.toFixed(4) }}</span>
     </div>
     }
@@ -33,7 +33,7 @@
       <!-- Ошибка геолокации -->
       @if (locationError) {
       <div class="location-error">
-        <mat-icon>error</mat-icon>
+        <app-icon name="error"></app-icon>
         <span>{{ locationError }}</span>
         <button mat-button color="accent" (click)="requestGeolocation()">Повторить</button>
       </div>
@@ -69,7 +69,7 @@
           @if (isLocating) {
           <mat-spinner diameter="18"></mat-spinner>
           } @else {
-          <mat-icon [class.active]="useGeolocation">my_location</mat-icon>
+          <app-icon name="my_location" [class.active]="useGeolocation"></app-icon>
           }
         </button>
         <mat-autocomplete #auto="matAutocomplete" [displayWith]="displayCityFn" (optionSelected)="onCitySelected($event)">
@@ -101,7 +101,7 @@
 
     <!-- Кнопка применения -->
     <button class="apply-filters-btn" (click)="applyFilters()" color="accent">
-      <mat-icon>search</mat-icon>
+      <app-icon name="search"></app-icon>
       Искать
     </button>
   </div>
@@ -123,7 +123,7 @@
         <span class="photo-age">{{ image.age }} лет</span>
         @if (image.distance) {
         <span class="photo-distance">
-          <mat-icon>place</mat-icon>
+          <app-icon name="place"></app-icon>
           {{ formatDistance(image.distance) }}
         </span>
         }

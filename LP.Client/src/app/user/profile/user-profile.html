@@ -22,10 +22,10 @@
               <!-- Бейдж подтверждения -->
               @if (isConfirmed) {
               
-                <mat-icon style="color: #4caf50; font-size: 18px; width: 18px; height: 18px;">verified</mat-icon>
+                <app-icon name="verified" style="color: #4caf50; font-size: 18px; width: 18px; height: 18px;"></app-icon>
               
               } @else {
-              <mat-icon>mark_email_read</mat-icon>
+              <app-icon name="mark_email_read"></app-icon>
               }
             </button>
           </mat-form-field>
@@ -78,7 +78,7 @@
         <!-- Ошибка геолокации -->
         @if (locationError) {
         <div class="location-error" style="color: #f44336; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; font-size: 14px;">
-          <mat-icon>error</mat-icon>
+          <app-icon name="error"></app-icon>
           <span>{{ locationError }}</span>
           <button mat-button color="warn" (click)="requestGeolocation()" type="button">Повторить</button>
         </div>
@@ -109,7 +109,7 @@
             @if (isLocating) {
             <mat-spinner diameter="18"></mat-spinner>
             } @else {
-            <mat-icon [class.active]="useGeolocation" [style.color]="useGeolocation ? '#4caf50' : ''">my_location</mat-icon>
+            <app-icon name="my_location" [class.active]="useGeolocation" [style.color]="useGeolocation ? '#4caf50' : ''"></app-icon>
             }
           </button>
           <mat-autocomplete #auto="matAutocomplete" [displayWith]="displayCityFn" (optionSelected)="onCitySelected($event)">
@@ -214,7 +214,7 @@
                   color="warn"
                   (click)="removeQuestion(i)"
                   class="remove-btn">
-            <mat-icon>delete</mat-icon>
+            <app-icon name="delete"></app-icon>
           </button>
           }
         </div>
@@ -225,7 +225,7 @@
                 color="primary"
                 (click)="addQuestion()"
                 class="add-btn">
-          <mat-icon>add</mat-icon>
+          <app-icon name="add"></app-icon>
           Добавить
         </button>
         }
@@ -282,14 +282,14 @@
           <span class="completion-missing-title">Что можно улучшить:</span>
           @for (item of completion.missing; track item.label) {
           <button type="button" class="completion-item" (click)="goToCompletionStep(item.step)">
-            <mat-icon>arrow_forward</mat-icon>
+            <app-icon name="arrow_forward"></app-icon>
             <span><strong>{{ item.label }}</strong> — {{ item.hint }}</span>
           </button>
           }
         </div>
         } @else {
         <p class="completion-done">
-          <span class="completion-check" aria-hidden="true"><mat-icon>check</mat-icon></span>
+          <span class="completion-check" aria-hidden="true"><app-icon name="check"></app-icon></span>
           Всё заполнено — можно сохранять
         </p>
         }

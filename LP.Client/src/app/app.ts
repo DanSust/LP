@@ -15,6 +15,7 @@ import { HttpClient } from "@angular/common/http";
 import { API_BASE_URL } from './app.config';
 import { SeoConfig, SeoService } from './services/SeoService';
 import { SplashScreenComponent } from './splash/splash.component';
+import { AppIconComponent } from './common/app-icon.component';
 
 
 @Component({
@@ -29,7 +30,8 @@ import { SplashScreenComponent } from './splash/splash.component';
     BottomNavComponent,
     FotoScrollComponent,
     BackCollageComponent,
-    SplashScreenComponent
+    SplashScreenComponent,
+    AppIconComponent
   ],
   //schemas: [CUSTOM_ELEMENTS_SCHEMA], // ✅ Add this
   templateUrl: './app.html',

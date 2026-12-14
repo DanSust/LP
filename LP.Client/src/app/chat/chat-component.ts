@@ -18,12 +18,12 @@ import { UserAvatarComponent } from './../avatar/user-avatar.component ';
 import { ParseQuotePipe } from './parse-quote.pipe';
 import { getEmptyChatExpiry } from './chat-expiry';
 import { MatMenuModule } from '@angular/material/menu';
-import { MatIconModule } from '@angular/material/icon';
 import { SplashScreenComponent } from './../splash/splash.component';
 import { ToastService } from './../common/toast.service';
 import { ConfirmDialogService } from './../common/confirm-dialog.service';
 import { DialogStarter, DialogStartersService } from './dialog-starters.service';
 
+import { AppIconComponent } from '../common/app-icon.component';
 const QUOTE_DELIMITER = '[[[QUOTE:';
 const QUOTE_END = ']]]';
 const EMOJIS = [
@@ -42,7 +42,9 @@ const EMOJIS = [
 @Component({
   selector: 'app-chat',
   standalone: true,
-  imports: [CommonModule, FormsModule, UserAvatarComponent, ParseQuotePipe, MatMenuModule, MatIconModule, SplashScreenComponent],
+  imports: [CommonModule, FormsModule, UserAvatarComponent, ParseQuotePipe, MatMenuModule, SplashScreenComponent,
+    AppIconComponent
+  ],
   templateUrl: './chat.component.html',
   styleUrl: './chat.component.scss'
 })

@@ -1,17 +1,19 @@
 import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { MatIconModule } from '@angular/material/icon';
 import { Observable, tap } from 'rxjs';
 import { BaseComponent } from '../common/base.component';
 import { ProfileService, PublicProfileListItem } from '../services/ProfileService';
 import { SeoService } from '../services/SeoService';
 import { SplashScreenComponent } from '../splash/splash.component';
 
+import { AppIconComponent } from '../common/app-icon.component';
 @Component({
   selector: 'app-profiles-view',
   standalone: true,
-  imports: [CommonModule, RouterLink, MatIconModule, SplashScreenComponent],
+  imports: [CommonModule, RouterLink, SplashScreenComponent,
+    AppIconComponent
+  ],
   templateUrl: './profiles-view.component.html',
   styleUrls: ['./profiles-view.component.scss']
 })

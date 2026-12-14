@@ -13,14 +13,14 @@
 
   @if (notFound) {
     <section class="state">
-      <mat-icon>search_off</mat-icon>
+      <app-icon name="search_off"></app-icon>
       <h1>Материал не найден</h1>
       <p>Возможно, он ещё не опубликован или ссылка устарела.</p>
       <a routerLink="/journal" class="btn-primary">Перейти в журнал</a>
     </section>
   } @else if (error) {
     <section class="state">
-      <mat-icon>cloud_off</mat-icon>
+      <app-icon name="cloud_off"></app-icon>
       <h1>Не удалось загрузить материал</h1>
       <p>{{ error }}</p>
       <button type="button" class="btn-primary" (click)="retry()">Попробовать снова</button>

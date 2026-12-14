@@ -12,13 +12,13 @@
   <main class="events-content">
     @if (error) {
       <div class="state state--error">
-        <mat-icon>cloud_off</mat-icon>
+        <app-icon name="cloud_off"></app-icon>
         <p>{{ error }}</p>
         <button type="button" class="btn-primary" (click)="retry()">Попробовать снова</button>
       </div>
     } @else if (events.length === 0) {
       <aside class="article-aside">
-        <mat-icon>event_busy</mat-icon>
+        <app-icon name="event_busy"></app-icon>
         <h2>Пока нет предстоящих событий</h2>
         <h2>Читайте также</h2>
         <p class="aside-text">

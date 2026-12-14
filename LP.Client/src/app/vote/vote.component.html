@@ -58,42 +58,36 @@
     <button class="action-btn dislike-btn"
             (click)="onDislikeClick(); $event.stopPropagation()"
             [disabled]="isAnimating()">
-      <span class="material-symbols-outlined" style="font-size: 42px;">
-        thumb_down
-      </span>
+      <app-icon name="thumb_down" style="font-size: 42px;"></app-icon>
     </button>
     <button class="action-btn more-btn"
             (click)="onChatClick(profile.id); $event.stopPropagation()">
-      <span class="material-symbols-outlined" style="font-size: 42px;">
-        mode_comment
-      </span>
+      <app-icon name="mode_comment" style="font-size: 42px;"></app-icon>
     </button>
     <button class="action-btn like-btn" 
             (click)="onLikeClick(); $event.stopPropagation()"
             [disabled]="isAnimating()">
-      <span class="material-symbols-outlined" style="font-size: 42px;">
-        heart_check
-      </span>
+      <app-icon name="heart_check" style="font-size: 42px;"></app-icon>
       
     </button>
     @if (cameFromSearch() && !isFullscreen()) {
     <button class="action-btn back-btn"
             (click)="goBackToSearch()"
             title="Вернуться к поиску">
-      <mat-icon>reply</mat-icon>
+      <app-icon name="reply"></app-icon>
     </button>
     }
     <!--<button class="action-btn fix-btn sex-btn"
             (click)="onChangeSex(profile); $event.stopPropagation()"
             [disabled]="isAnimating() || isFixingProfile()"
             title="Временно: сменить пол">
-      <span class="material-symbols-outlined" style="font-size: 32px;">wc</span>
+      <app-icon name="wc" style="font-size: 32px;"></app-icon>
     </button>
     <button class="action-btn fix-btn name-btn"
             (click)="onChangeName(profile); $event.stopPropagation()"
             [disabled]="isAnimating() || isFixingProfile()"
             title="Временно: сменить имя">
-      <span class="material-symbols-outlined" style="font-size: 32px;">badge</span>
+      <app-icon name="badge" style="font-size: 32px;"></app-icon>
     </button>-->
   </div>
   }
@@ -101,7 +95,7 @@
   <div class="self-preview-bar">
     <span>Так вашу анкету видят другие</span>
     <button class="self-preview-back" (click)="goBackToSearch()" title="Вернуться в профиль">
-      <mat-icon>arrow_back</mat-icon>
+      <app-icon name="arrow_back"></app-icon>
       В профиль
     </button>
   </div>
@@ -119,7 +113,7 @@
         <!-- Кнопка закрыть только в полноэкранном режиме -->
         @if (isFullscreen()) {
         <button class="close-btn" (click)="toggleFullscreen()" title="Закрыть">
-          <mat-icon>close</mat-icon>
+          <app-icon name="close"></app-icon>
         </button>
         } @else {
         <!-- РЕЙТИНГ ЗДЕСЬ (перед городом) -->
@@ -141,7 +135,7 @@
           </h3>
           <h3 style="text-align: right">
             {{ profile.age }}
-            <!--<mat-icon>{{ profile.sex === false ? 'elderly' : 'elderly_woman' }}</mat-icon>-->
+            <!--<app-icon [name]="profile.sex === false ? 'elderly' : 'elderly_woman'"></app-icon>-->
           </h3>
         </div>
         }
@@ -156,7 +150,7 @@
        (load)="onImageLoad($event)" />
   } @else if (profile.isUnavailable) {
   <div class="no-photo unavailable-profile">
-    <mat-icon>person_off</mat-icon>
+    <app-icon name="person_off"></app-icon>
     <span>Профиль недоступен</span>
   </div>
   } @else {
@@ -185,7 +179,7 @@
 
         <!--@if (cameFromSearch() && !isFullscreen()) {
   <button class="back-btn" (click)="goBackToSearch()" title="Вернуться к поиску">
-    <mat-icon>reply</mat-icon>
+    <app-icon name="reply"></app-icon>
   </button>
   }-->
 
@@ -201,7 +195,7 @@
           <div class="facts-grid">
             @if (profile.compatibility != null && !isSelfPreview()) {
             <div class="fact" title="Совместимость по интересам, рассказу о себе">
-              <span class="fact-icon material-symbols-outlined">favorite</span>
+              <app-icon name="favorite" class="fact-icon"></app-icon>
               <span class="fact-text">
                 <span class="fact-label">Совместимость</span>
                 <span class="fact-value">{{ profile.compatibility }}%</span>
@@ -210,7 +204,7 @@
             }
             @if (profile.city) {
             <div class="fact">
-              <span class="fact-icon material-symbols-outlined">location_on</span>
+              <app-icon name="location_on" class="fact-icon"></app-icon>
               <span class="fact-text">
                 <span class="fact-label">Город</span>
                 <span class="fact-value">{{ profile.city }}</span>
@@ -220,7 +214,7 @@
 
             @if (profile.height) {
             <div class="fact">
-              <span class="fact-icon material-symbols-outlined">straighten</span>
+              <app-icon name="straighten" class="fact-icon"></app-icon>
               <span class="fact-text">
                 <span class="fact-label">Рост</span>
                 <span class="fact-value">{{ profile.height }} см</span>
@@ -230,7 +224,7 @@
 
             @if (profile.weight) {
             <div class="fact">
-              <span class="fact-icon material-symbols-outlined">monitor_weight</span>
+              <app-icon name="monitor_weight" class="fact-icon"></app-icon>
               <span class="fact-text">
                 <span class="fact-label">Вес</span>
                 <span class="fact-value">{{ profile.weight }} кг</span>
@@ -240,7 +234,7 @@
 
             @if (profile.zodiac) {
             <div class="fact">
-              <span class="fact-icon material-symbols-outlined">auto_awesome</span>
+              <app-icon name="auto_awesome" class="fact-icon"></app-icon>
               <span class="fact-text">
                 <span class="fact-label">Зодиак</span>
                 <span class="fact-value">{{ profile.zodiac }}</span>
@@ -250,7 +244,7 @@
 
             @if (profile.age) {
             <div class="fact">
-              <span class="fact-icon material-symbols-outlined">{{ profile.sex === false ? 'elderly' : 'elderly_woman' }}</span>
+              <app-icon [name]="profile.sex === false ? 'elderly' : 'elderly_woman'" class="fact-icon"></app-icon>
               <span class="fact-text">
                 <span class="fact-label">Возраст</span>
                 <span class="fact-value">{{ profile.age }}</span>                

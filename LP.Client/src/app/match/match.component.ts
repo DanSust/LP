@@ -1,6 +1,5 @@
 import { Component, ElementRef, Inject, OnInit, viewChild, OnDestroy, HostListener, AfterViewInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -18,6 +17,7 @@ import { Chat, ChatService } from '../services/ChatService';
 import { ToastService } from '../common/toast.service';
 import { ConfirmDialogService } from '../common/confirm-dialog.service';
 
+import { AppIconComponent } from '../common/app-icon.component';
 type TabType = 'mutual' | 'viewed' | 'likesMe' | 'iLike';
 
 interface PaginationState {
@@ -29,7 +29,9 @@ interface PaginationState {
 @Component({
   selector: 'match-component',
   standalone: true,
-  imports: [CommonModule, RouterLink, MatButtonModule, MatMenuModule, MatIconModule, MatProgressSpinnerModule, SplashScreenComponent],
+  imports: [CommonModule, RouterLink, MatButtonModule, MatMenuModule, MatProgressSpinnerModule, SplashScreenComponent,
+    AppIconComponent
+  ],
   templateUrl: './match.component.html',
   styleUrl: './match.component.scss'
 })

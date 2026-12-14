@@ -156,7 +156,7 @@ body {
   z-index: 10;
 }
 
-.icon-sidebar i.material-icons {
+.icon-sidebar app-icon {
   color: rgba(255, 255, 255, 0.9);
   font-size: 20px;
   margin-bottom: 24px;
@@ -165,7 +165,7 @@ body {
   user-select: none;
 }
 
-.icon-sidebar i.material-icons:hover {
+.icon-sidebar app-icon:hover {
   color: #fff;
   transform: scale(1.2);
 }

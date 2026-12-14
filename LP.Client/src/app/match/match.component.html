@@ -69,7 +69,7 @@
               (click)="onLike(image, $event)"
               aria-label="Лайкнуть в ответ"
               title="Лайкнуть в ответ">
-        <mat-icon>favorite</mat-icon>        
+        <app-icon name="favorite"></app-icon>        
       </button>
       }
       @if (activeTab === 'mutual') {
@@ -77,17 +77,10 @@
               (click)="openChat(image.userId, $event)"
               aria-label="Открыть чат"
               title="Открыть чат">
-        <mat-icon>chat</mat-icon>
+        <app-icon name="chat"></app-icon>
       </button>
       }
-      <mat-icon class="delete-icon"
-                [class.photo-icon--light]="deleteIconClass(image) === 'photo-icon--light'"
-                [class.photo-icon--dark]="deleteIconClass(image) === 'photo-icon--dark'"
-                aria-hidden="false"
-                aria-label="Убрать"
-                fontIcon="delete"
-                (click)="onDelete(image.userId); $event.stopPropagation()">
-      </mat-icon>
+      <app-icon name="delete" class="delete-icon" [class.photo-icon--light]="deleteIconClass(image) === 'photo-icon--light'" [class.photo-icon--dark]="deleteIconClass(image) === 'photo-icon--dark'" aria-hidden="false" aria-label="Убрать" (click)="onDelete(image.userId); $event.stopPropagation()"></app-icon>
       <div class="image-wrapper">
         <img [src]="getImageUrl(image.photoId)"
              [alt]="'Фото: ' + image.name"
@@ -101,7 +94,7 @@
         <span class="photo-age">{{ image.age }} лет</span>
         @if (image.distance) {
         <span class="photo-distance">
-          <mat-icon>place</mat-icon>
+          <app-icon name="place"></app-icon>
           {{ formatDistance(image.distance) }}
         </span>
         }

@@ -13,14 +13,14 @@
 
   @if (notFound) {
     <section class="state">
-      <mat-icon>search_off</mat-icon>
+      <app-icon name="search_off"></app-icon>
       <h1>Событие не найдено</h1>
       <p>Возможно, событие ещё не опубликовано или ссылка устарела.</p>
       <a routerLink="/events" class="btn-primary">Смотреть все события</a>
     </section>
   } @else if (error) {
     <section class="state">
-      <mat-icon>cloud_off</mat-icon>
+      <app-icon name="cloud_off"></app-icon>
       <h1>Не удалось загрузить событие</h1>
       <p>{{ error }}</p>
       <button type="button" class="btn-primary" (click)="retry()">Попробовать снова</button>

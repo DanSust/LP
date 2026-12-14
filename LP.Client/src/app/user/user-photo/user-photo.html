@@ -2,10 +2,7 @@
 <div cdkDropList cdkDropListOrientation="mixed" class="photo-list" (cdkDropListDropped)="drop($event)">
   @for (item of items; track trackById($index, item)) {
   <div class="photo-box" cdkDrag>
-    <mat-icon class="delete-icon"
-              [class.photo-icon--light]="deleteIconClass(item.id) === 'photo-icon--light'"
-              [class.photo-icon--dark]="deleteIconClass(item.id) === 'photo-icon--dark'"
-              aria-hidden="false" aria-label="Удалить фото" fontIcon="delete" (click)="onDelete(item.id)"></mat-icon>
+    <app-icon name="delete" class="delete-icon" [class.photo-icon--light]="deleteIconClass(item.id) === 'photo-icon--light'" [class.photo-icon--dark]="deleteIconClass(item.id) === 'photo-icon--dark'" aria-hidden="false" aria-label="Удалить фото" (click)="onDelete(item.id)"></app-icon>
     
     <img src="{{baseURL}}/Photos/image/{{item.id}}"
          alt="Фото профиля"
@@ -24,12 +21,7 @@
          (pointercancel)="onCropPointerUp($event)"
          (mousedown)="$event.stopPropagation()"
          (touchstart)="$event.stopPropagation()">
-      <mat-icon class="crop-avatar-icon"
-                fontIcon="crop"
-                title="Сделать аватар"
-                aria-label="Сделать аватар"
-                (pointerdown)="$event.stopPropagation()"
-                (click)="onCropAvatarClick($event)"></mat-icon>
+      <app-icon name="crop" class="crop-avatar-icon" title="Сделать аватар" aria-label="Сделать аватар" (pointerdown)="$event.stopPropagation()" (click)="onCropAvatarClick($event)"></app-icon>
     </div>
     }
   </div>
@@ -38,7 +30,7 @@
   @if (items.length < maxPhotos) {
   <div class="photo-box" height="100%">
     <file-upload (fileUploaded)="onFileUploaded($event)">
-      <!--<mat-icon class="delete-icon" aria-hidden="false" aria-label="Example home icon" fontIcon="add"></mat-icon>-->
+      <!--<app-icon name="add" class="delete-icon" aria-hidden="false" aria-label="Example home icon"></app-icon>-->
     </file-upload>
 
   </div>

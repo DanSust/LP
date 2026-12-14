@@ -12,18 +12,18 @@
 <div class="app-wrapper">
   <div class="icon-sidebar">
     <a routerLink="/match" class="icon-link" title="Главная">
-      <i class="material-icons">favorite</i>
+      <app-icon name="favorite"></app-icon>
     </a>
     <a routerLink="/search" class="icon-link" title="Поиск">
-      <i class="material-icons">search</i>
+      <app-icon name="search"></app-icon>
     </a>
     <a routerLink="/vote" class="icon-link" title="Симпатии">
-      <i class="material-icons" style="display:inline-block; transform: rotate(180deg);">style</i>      
+      <app-icon name="style" style="transform: rotate(180deg);"></app-icon>
     </a>
 
     <div class="icon-with-badge">
       <a routerLink="/chat" class="icon-link" title="Сообщения">
-        <i class="material-icons">chat</i>
+        <app-icon name="chat"></app-icon>
         @if (chatService.unreadMessageCount() > 0) {
         <span class="badge">{{ chatService.unreadMessageCount() }}</span>
         }
@@ -31,10 +31,10 @@
     </div>
 
     <a routerLink="/profile" class="icon-link" title="Профиль">
-      <i class="material-icons">person</i>
+      <app-icon name="person"></app-icon>
     </a>
     <a (click)="logout()" class="icon-link" title="Выход">
-      <i class="material-icons">logout</i>
+      <app-icon name="logout"></app-icon>
     </a>
   </div>
 </div>

@@ -2,7 +2,6 @@ import { CommonModule, JsonPipe } from '@angular/common';
 import { Component, ElementRef, EventEmitter, HostListener, Inject, Output } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { CdkDragDrop, CdkDrag, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
-import { MatIconModule } from '@angular/material/icon';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { API_BASE_URL } from './../../app.config'; //'../../main';
 import { FileUploadComponent } from '../../common/file-upload';
@@ -11,6 +10,7 @@ import { Observable, tap } from 'rxjs';
 import { BaseComponent } from '../../common/base.component';
 import { PhotoIconTheme, photoIconClass, pickIconTheme } from '../../common/photo-icon-theme';
 
+import { AppIconComponent } from '../../common/app-icon.component';
 interface CropFrame {
   /** Положение и размер квадрата в пикселях внутри .photo-box. */
   left: number;
@@ -40,9 +40,11 @@ interface CropDrag {
   templateUrl: './user-photo.html',
   styleUrl: './user-photo.css',
   imports: [
-    CdkDrag, CdkDropList, MatIconModule,
+    CdkDrag, CdkDropList,
     MatProgressSpinnerModule,
-    FileUploadComponent],
+    FileUploadComponent,
+    AppIconComponent
+  ],
 })
 export class UserPhoto extends BaseComponent {
   /** Сообщаем родителю количество фото — участвует в заполненности профиля. */

@@ -1,17 +1,19 @@
 import { Component, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { MatIconModule } from '@angular/material/icon';
 import { Observable, tap } from 'rxjs';
 import { EventService, PublicEventListItem } from '../services/EventService';
 import { SeoService } from '../services/SeoService';
 import { BaseComponent } from '../common/base.component';
 import { SplashScreenComponent } from '../splash/splash.component';
 
+import { AppIconComponent } from '../common/app-icon.component';
 @Component({
   selector: 'app-events-view',
   standalone: true,
-  imports: [CommonModule, RouterLink, MatIconModule, SplashScreenComponent],
+  imports: [CommonModule, RouterLink, SplashScreenComponent,
+    AppIconComponent
+  ],
   templateUrl: './events-view.component.html',
   styleUrls: ['./events-view.component.scss']
 })

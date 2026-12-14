@@ -2,16 +2,18 @@ import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { MatIconModule } from '@angular/material/icon';
 import { Subject, catchError, finalize, map, of, switchMap, takeUntil, tap } from 'rxjs';
 import { ProfileService, PublicProfileDetail } from '../services/ProfileService';
 import { SeoService } from '../services/SeoService';
 import { SplashScreenComponent } from '../splash/splash.component';
 
+import { AppIconComponent } from '../common/app-icon.component';
 @Component({
   selector: 'app-profile-detail',
   standalone: true,
-  imports: [CommonModule, RouterLink, MatIconModule, SplashScreenComponent],
+  imports: [CommonModule, RouterLink, SplashScreenComponent,
+    AppIconComponent
+  ],
   templateUrl: './profile-detail.component.html',
   styleUrls: ['./profile-detail.component.scss']
 })

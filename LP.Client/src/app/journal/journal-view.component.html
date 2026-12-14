@@ -13,13 +13,13 @@
   <main class="journal-content">
     @if (error) {
       <div class="state state--error">
-        <mat-icon>cloud_off</mat-icon>
+        <app-icon name="cloud_off"></app-icon>
         <p>{{ error }}</p>
         <button type="button" class="btn-primary" (click)="retry()">Попробовать снова</button>
       </div>
     } @else if (items.length === 0) {
       <div class="state">
-        <mat-icon>menu_book</mat-icon>
+        <app-icon name="menu_book"></app-icon>
         <h2>Журнал скоро пополнится</h2>
         <p>
           Мы готовим первые материалы. Пока можно посмотреть афишу реальных
@@ -49,7 +49,7 @@
 
                     @if (item.publishedAt) {
                       <span class="card-date">
-                        <mat-icon>calendar_today</mat-icon>
+                        <app-icon name="calendar_today"></app-icon>
                         {{ item.publishedAt | date: 'd MMMM yyyy' }}
                       </span>
                     }

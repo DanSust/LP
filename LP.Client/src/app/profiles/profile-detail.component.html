@@ -13,14 +13,14 @@
 
   @if (notFound) {
     <section class="state">
-      <mat-icon>search_off</mat-icon>
+      <app-icon name="search_off"></app-icon>
       <h1>Демо-профиль не найден</h1>
       <p>Возможно, анкета снята с публикации или ссылка устарела.</p>
       <a routerLink="/profiles" class="btn-primary">Смотреть все демо-профили</a>
     </section>
   } @else if (error) {
     <section class="state">
-      <mat-icon>cloud_off</mat-icon>
+      <app-icon name="cloud_off"></app-icon>
       <h1>Не удалось загрузить профиль</h1>
       <p>{{ error }}</p>
       <button type="button" class="btn-primary" (click)="retry()">Попробовать снова</button>
@@ -34,14 +34,14 @@
         @if (item.city) {
           <p class="article-meta">
             <span class="meta-item">
-              <mat-icon>place</mat-icon>
+              <app-icon name="place"></app-icon>
               {{ item.city }}
             </span>
           </p>
         }
 
         <p class="ai-notice">
-          <mat-icon>auto_awesome</mat-icon>
+          <app-icon name="auto_awesome"></app-icon>
           Это демо-профиль, созданный ИИ. Он нужен только для демонстрации
           устройства анкеты: лента знакомств и общение с ним недоступны.
         </p>
