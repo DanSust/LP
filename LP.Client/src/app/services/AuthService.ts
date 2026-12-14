@@ -21,11 +21,7 @@ export class AuthService {
 
   isAuthenticated(): boolean {
     // Проверяем localStorage/token/session
-    const userId = localStorage.getItem('userId');
-
-    console.log('isAuthenticated' + userId);
-    return userId != null;
-    // ИЛИ return !!this.userSubject.value;
+    return localStorage.getItem('userId') != null;
   }
 
   // Get user ID from server

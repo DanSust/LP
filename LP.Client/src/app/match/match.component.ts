@@ -49,6 +49,8 @@ export class MatchComponent implements OnInit, AfterViewInit, OnDestroy {
   /** Splash показываем только при первом открытии страницы, не при смене вкладок. */
   showSplash = true;
 
+  tabCounts: Partial<Record<TabType, number>> = {};
+
   /** Взаимный лайк из «Я нравлюсь»: показываем тот же splash, что и в /vote. */
   matchProfileId: string | null = null;
   matchProfileName: string | null = null;
@@ -174,6 +176,7 @@ export class MatchComponent implements OnInit, AfterViewInit, OnDestroy {
 
     // Восстанавливаем изображения
     this.allImages = [...state.images];
+    this.tabCounts = state.tabCounts ?? {};
     this.isLoading = false;
     this.showSplash = false;
     
@@ -181,6 +184,18 @@ export class MatchComponent implements OnInit, AfterViewInit, OnDestroy {
     this.shouldRestoreScroll = true;
     this.isRestoringState = false;
     this.sortGUID = state.sortGUID;
+
+    // Обновляем счётчики (список восстановлен из кэша, counts могли устареть).
+    this.http.get<any>(this.baseUrl + '/Votes/match', {
+      withCredentials: true,
+      params: { category: this.activeTab, page: '1', pageSize: '1' }
+    }).subscribe({
+      next: (response) => {
+        const counts = response?.counts;
+        if (counts) this.tabCounts = counts;
+      },
+      error: () => { /* counts are optional */ }
+    });
   }
 
   private restoreScrollPosition(): void {
@@ -230,7 +245,8 @@ export class MatchComponent implements OnInit, AfterViewInit, OnDestroy {
       scrollPosition: this.currentScrollPosition,
       showFilters: false,
       timestamp: Date.now(),
-      category: this.activeTab
+      category: this.activeTab,
+      tabCounts: this.tabCounts
     });
   }
 
@@ -264,7 +280,13 @@ export class MatchComponent implements OnInit, AfterViewInit, OnDestroy {
         pageSize: '20'
       } })
       .subscribe({
-        next: (data) => {
+        next: (response) => {
+          const data = Array.isArray(response) ? response : (response?.items ?? []);
+          const counts = Array.isArray(response) ? null : response?.counts;
+          if (counts) {
+            this.tabCounts = counts;
+          }
+
           if (isInitialLoad) {
             this.allImages = data;
             this.isLoading = false;
@@ -273,7 +295,6 @@ export class MatchComponent implements OnInit, AfterViewInit, OnDestroy {
           } else {
             if (data.length > 0) {
               this.allImages = [...this.allImages, ...data];
-              //this.currentPage++;
             }
 
             // Если пришло меньше данных, чем запрошено, значит это последняя страница
@@ -323,6 +344,12 @@ export class MatchComponent implements OnInit, AfterViewInit, OnDestroy {
 
     const index = this.allImages.findIndex(img => img.userId === userId);
     const removed = index !== -1 ? this.allImages.splice(index, 1)[0] : null;
+    if (removed) {
+      const current = this.tabCounts[this.activeTab];
+      if (typeof current === 'number' && current > 0) {
+        this.tabCounts = { ...this.tabCounts, [this.activeTab]: current - 1 };
+      }
+    }
 
     this.http.post(`${this.baseUrl}/Votes/dislike/${userId}`, {}, {
       withCredentials: true
@@ -334,6 +361,10 @@ export class MatchComponent implements OnInit, AfterViewInit, OnDestroy {
         console.error('Failed to dislike user:', err);
         if (removed && index !== -1) {
           this.allImages.splice(index, 0, removed);
+          const current = this.tabCounts[this.activeTab];
+          if (typeof current === 'number') {
+            this.tabCounts = { ...this.tabCounts, [this.activeTab]: current + 1 };
+          }
         }
         this.toast.error('Не удалось выполнить действие');
       }
@@ -356,6 +387,14 @@ export class MatchComponent implements OnInit, AfterViewInit, OnDestroy {
         this.likingUserId = null;
         // После лайка анкета уходит из «Я нравлюсь» в «Взаимные».
         this.allImages = this.allImages.filter(item => item.userId !== image.userId);
+
+        const likesMe = this.tabCounts['likesMe'];
+        const mutual = this.tabCounts['mutual'];
+        this.tabCounts = {
+          ...this.tabCounts,
+          likesMe: typeof likesMe === 'number' && likesMe > 0 ? likesMe - 1 : likesMe,
+          ...(response?.isMutual === true ? { mutual: (typeof mutual === 'number' ? mutual : 0) + 1 } : {})
+        };
 
         if (response?.isMutual === true) {
           this.matchProfileId = image.userId;

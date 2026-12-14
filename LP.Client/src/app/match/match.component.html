@@ -20,17 +20,26 @@
     <button class="tab-button"
             [class.active]="activeTab === 'mutual'"
             (click)="setActiveTab('mutual')">
-      Взаимные
+      <span class="tab-label">Взаимные</span>
+      @if (tabCounts['mutual']) {
+        <span class="tab-count">{{ tabCounts['mutual'] }}</span>
+      }
     </button>
     <button class="tab-button"
             [class.active]="activeTab === 'likesMe'"
             (click)="setActiveTab('likesMe')">
-      Я нравлюсь
+      <span class="tab-label">Я нравлюсь</span>
+      @if (tabCounts['likesMe']) {
+        <span class="tab-count">{{ tabCounts['likesMe'] }}</span>
+      }
     </button>
     <button class="tab-button"
             [class.active]="activeTab === 'viewed'"
             (click)="setActiveTab('viewed')">
-      Гости
+      <span class="tab-label">Гости</span>
+      @if (tabCounts['viewed']) {
+        <span class="tab-count">{{ tabCounts['viewed'] }}</span>
+      }
     </button>
     <!--<button class="tab-button"
             [class.active]="activeTab === 'iLike'"

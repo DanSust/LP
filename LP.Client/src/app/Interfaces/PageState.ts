@@ -20,4 +20,5 @@ export interface PageState {
   showFilters: boolean;
   timestamp: number;
   category: string | null;
+  tabCounts?: Partial<Record<string, number>>;
 }

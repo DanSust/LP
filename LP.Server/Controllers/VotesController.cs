@@ -215,49 +215,15 @@ namespace LP.Server.Controllers
             public DateTime? LikeDate { get; set; }
         }
 
-        [Authorize]
-        [HttpGet("match")]
-        public async Task<IActionResult> GetMatches(
-            [FromQuery] string? category = null,
-            [FromQuery] int page = 1,
-            [FromQuery] int pageSize = 20)
+        private async Task<List<MatchDto>> GetFilteredMatches(Guid userId, string? category, HashSet<Guid> hiddenMatchIds)
         {
-            var userId = UserId;
+            var allMatches = await _context.Database
+                .SqlQueryRaw<MatchDto>("SELECT * FROM dbo.GetUserMatches({0}, {1}) ORDER BY LikeDate DESC", userId, category)
+                .ToListAsync();
 
-            if (page < 1) page = 1;
-            if (pageSize < 1 || pageSize > 100) pageSize = 20;
-
-            // Передаем category в функцию, не используем Where после
-            //var sql = "SELECT * FROM dbo.GetUserMatches({0}, {1}) ORDER BY LastAdded DESC";
-
-            //var allMatches = await _context.MatchResults
-            //    .FromSqlRaw(sql, userId, category ?? (object)DBNull.Value)
-            //    .AsNoTracking()
-            //    .ToListAsync();
-            List<MatchDto> allMatches = null;
-            try
-            {
-                allMatches = await _context.Database
-                    .SqlQueryRaw<MatchDto>("SELECT * FROM dbo.GetUserMatches({0}, {1}) ORDER BY LikeDate DESC", userId, category)
-                    .ToListAsync();
-            }
-            catch (Exception ex)
-            {
-                return StatusCode(500, new { message = "Ошибка при поиске: " + ex.Message });
-            }
-
-            // Заблокированные и отмеченные как спам не должны попадать в мэтчи.
-            var hiddenMatchIds = (await _context.HiddenUserIds(userId).ToListAsync()).ToHashSet();
             if (hiddenMatchIds.Count > 0)
-            {
-                allMatches = allMatches
-                    .Where(m => !hiddenMatchIds.Contains(m.UserId))
-                    .ToList();
-            }
+                allMatches = allMatches.Where(m => !hiddenMatchIds.Contains(m.UserId)).ToList();
 
-            // Пост-фильтрация для согласованности категорий.
-            // SQL-функция GetUserMatches не учитывает часть состояний (например,
-            // "гость" остаётся видимым даже после моего дизлайка/лайка).
             if (allMatches.Count > 0)
             {
                 var targetIdsForFilter = allMatches.Select(m => m.UserId).Distinct().ToList();
@@ -274,23 +240,60 @@ namespace LP.Server.Controllers
 
                     return m.MatchType switch
                     {
-                        // Гости: скрываем тех, кому я уже ответил лайком/дизлайком.
                         "viewed" => myVote == null || (!myVote.IsLike && !myVote.IsReject),
-                        // Я нравлюсь: подстраховка от устаревших/конфликтных строк.
                         "likesMe" => myVote == null || (!myVote.IsLike && !myVote.IsReject),
-                        // Взаимные: обе стороны должны быть лайком без reject.
                         "mutual" => myVote != null && myVote.IsLike && !myVote.IsReject,
-                        // Я лайкнул: только активные исходящие лайки.
                         "iLike" => myVote != null && myVote.IsLike && !myVote.IsReject,
                         _ => true
                     };
                 }).ToList();
             }
 
+            return allMatches;
+        }
+
+        [Authorize]
+        [HttpGet("match")]
+        public async Task<IActionResult> GetMatches(
+            [FromQuery] string? category = null,
+            [FromQuery] int page = 1,
+            [FromQuery] int pageSize = 20)
+        {
+            var userId = UserId;
+
+            if (page < 1) page = 1;
+            if (pageSize < 1 || pageSize > 100) pageSize = 20;
+
+            List<MatchDto> allMatches;
+            HashSet<Guid> hiddenMatchIds;
+            try
+            {
+                hiddenMatchIds = (await _context.HiddenUserIds(userId).ToListAsync()).ToHashSet();
+                allMatches = await GetFilteredMatches(userId, category, hiddenMatchIds);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { message = "Ошибка загрузки: " + ex.Message });
+            }
+
+            var counts = new Dictionary<string, int>();
+            foreach (var c in new[] { "mutual", "likesMe", "viewed" })
+            {
+                if (string.Equals(c, category, StringComparison.OrdinalIgnoreCase))
+                {
+                    counts[c] = allMatches.Count;
+                }
+                else
+                {
+                    try { counts[c] = (await GetFilteredMatches(userId, c, hiddenMatchIds)).Count; }
+                    catch { counts[c] = 0; }
+                }
+            }
+
             var totalCount = allMatches.Count;
 
             if (totalCount == 0)
-                return Ok(new List<object>());
+                return Ok(new { items = Array.Empty<object>(), counts });
 
             // Пагинация в памяти
             var pagedMatches = allMatches
@@ -337,18 +340,8 @@ namespace LP.Server.Controllers
                 };
             }).ToList();
 
-            return Ok(result);
-            //return Ok(new
-            //{
-            //    items = result,
-            //    hasMore = (page * pageSize) < totalCount,
-            //    totalCount,
-            //    currentPage = page,
-            //    pageSize
-            //});
+            return Ok(new { items = result, counts });
         }
-
-        //[Authorize]
         [HttpGet("list")]
         public async Task<IActionResult> GetVoteList(
             int count = 5,
