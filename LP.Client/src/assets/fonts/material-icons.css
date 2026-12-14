@@ -3,7 +3,7 @@
   font-style: normal;
   font-weight: 400;
   font-display: block;
-  src: url('/assets/fonts/MaterialIcons.ttf') format('truetype');
+  src: url('/assets/fonts/MaterialIcons.woff2') format('woff2');
 }
 
 .material-icons {
@@ -27,7 +27,7 @@
   font-style: normal;
   font-weight: 400;
   font-display: block;
-  src: url('/assets/fonts/MaterialSymbolsOutlined.ttf') format('truetype');
+  src: url('/assets/fonts/MaterialSymbolsOutlined.woff2') format('woff2');
 }
 
 .material-symbols-outlined {
