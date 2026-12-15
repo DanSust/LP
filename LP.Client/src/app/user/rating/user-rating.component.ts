@@ -22,7 +22,9 @@ import { API_BASE_URL } from './../../app.config';
             </span>
           }
         </div>
-        @if (showValue) { <span class="rating-value">{{ (displayRating / 2).toFixed(1) }} <small>· {{ voteCount }}</small></span> }
+        @if (showValue) {
+          <span class="rating-value">{{ (displayRating / 2).toFixed(1) }}</span>
+        }
       </div>
     </div>
     }
@@ -84,7 +86,6 @@ import { API_BASE_URL } from './../../app.config';
       text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
     }
 
-    .rating-value small { font-size: .75em; font-weight: 400; opacity: .8; }
     .rating-status { color: white; font-size: 13px; font-weight: 600; text-shadow: 0 2px 4px rgba(0,0,0,.4); }
 
     /* Размеры */
@@ -150,7 +151,6 @@ export class RatingComponent implements OnInit, OnChanges {
   protected halfStarIndex = 0;
   protected loaded = false;
   protected statusMessage: string | null = null;
-  protected voteCount = 0;
   private http = inject(HttpClient);
   private baseUrl = inject(API_BASE_URL);
 
@@ -184,7 +184,6 @@ export class RatingComponent implements OnInit, OnChanges {
           } else {
             this.displayRating = 0;
           }
-          this.voteCount = response.voteCount ?? 0;
           this.updateStars();
           this.loaded = true;
         },

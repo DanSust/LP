@@ -729,7 +729,7 @@ namespace LP.Server.Controllers
                 const double priorCount = 10;
                 const double platformMean = 4.2;
                 var bayesianRating = (priorCount * platformMean + sum) / (priorCount + count);
-                return Ok(new { rating = Math.Round(bayesianRating * 2, 1), voteCount = count });
+                return Ok(new { rating = Math.Round(bayesianRating * 2, 1) });
             }
             catch (Exception ex)
             {
