@@ -2,6 +2,9 @@
 
 <form [formGroup]="form">
   <mat-stepper orientation="vertical" #stepper>
+    <ng-template matStepperIcon="done" let-index="index">{{ index + 1 }}</ng-template>
+    <ng-template matStepperIcon="edit" let-index="index">{{ index + 1 }}</ng-template>
+
     <mat-step label="Персональная информация">
       <br />
       <div class="email-nickname-row">
