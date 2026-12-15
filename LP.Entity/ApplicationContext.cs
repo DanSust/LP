@@ -17,6 +17,9 @@
         public DbSet<City> Cities { get; set; } = null!;
         public DbSet<Message> Messages { get; set; } = null!;
         public DbSet<Chat> Chats { get; set; } = null!;
+        public DbSet<ChatReview> ChatReviews { get; set; } = null!;
+        public DbSet<ChatReviewCriterion> ChatReviewCriteria { get; set; } = null!;
+        public DbSet<ReviewCriterion> ReviewCriteria { get; set; } = null!;
         public DbSet<Vote> Votes { get; set; } = null!;
         public DbSet<Event> Events { get; set; } = null!;
         public DbSet<EventSource> EventSources { get; set; } = null!;
@@ -70,6 +73,19 @@
             md.Entity<Message>(builder =>
             {
                 builder.HasIndex(v => new {v.ChatId, v.Time }).IsDescending(false, false);
+            });
+
+            md.Entity<ChatReviewCriterion>(builder =>
+            {
+                builder.HasKey(x => new { x.ChatReviewId, x.ReviewCriterionId });
+                builder.HasOne<ChatReview>()
+                    .WithMany()
+                    .HasForeignKey(x => x.ChatReviewId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                builder.HasOne<ReviewCriterion>()
+                    .WithMany()
+                    .HasForeignKey(x => x.ReviewCriterionId)
+                    .OnDelete(DeleteBehavior.Restrict);
             });
 
             md.Entity<EventSource>(builder =>

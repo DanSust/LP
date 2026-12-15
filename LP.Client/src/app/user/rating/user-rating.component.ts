@@ -9,6 +9,9 @@ import { API_BASE_URL } from './../../app.config';
   imports: [CommonModule],
   template: `
     @if (loaded) {
+    @if (statusMessage) {
+      <div class="rating-badge rating-status" [class.small]="size === 'small'" [class.large]="size === 'large'">{{ statusMessage }}</div>
+    } @else {
     <div class="rating-badge" [class.small]="size === 'small'" [class.large]="size === 'large'">
       <div class="stars-container">
         <div class="stars">
@@ -19,9 +22,10 @@ import { API_BASE_URL } from './../../app.config';
             </span>
           }
         </div>
-        <span class="rating-value">{{ displayRating.toFixed(1) }}</span>
+        @if (showValue) { <span class="rating-value">{{ (displayRating / 2).toFixed(1) }} <small>· {{ voteCount }}</small></span> }
       </div>
     </div>
+    }
     }
   `,
   styles: [`
@@ -79,6 +83,9 @@ import { API_BASE_URL } from './../../app.config';
       font-weight: 600;
       text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
     }
+
+    .rating-value small { font-size: .75em; font-weight: 400; opacity: .8; }
+    .rating-status { color: white; font-size: 13px; font-weight: 600; text-shadow: 0 2px 4px rgba(0,0,0,.4); }
 
     /* Размеры */
     .small {
@@ -142,10 +149,11 @@ export class RatingComponent implements OnInit, OnChanges {
   protected showHalfStar = false;
   protected halfStarIndex = 0;
   protected loaded = false;
+  protected statusMessage: string | null = null;
+  protected voteCount = 0;
   private http = inject(HttpClient);
   private baseUrl = inject(API_BASE_URL);
 
-  private ratingCache = new Map<string, number>();
 
   ngOnInit() {
     this.loadRating();
@@ -158,16 +166,6 @@ export class RatingComponent implements OnInit, OnChanges {
     }
   }
 
-  private calculateRating(): void {
-    // Если передан фиксированный рейтинг - используем его
-    if (this.fixedRating !== undefined) {
-      this.displayRating = this.fixedRating;
-    } else {
-      this.displayRating = this.getRandomRating(this.profileId);
-    }
-    this.updateStars();
-  }
-
   private loadRating(): void {
     if (!this.profileId) {
       this.loaded = false;
@@ -178,32 +176,20 @@ export class RatingComponent implements OnInit, OnChanges {
     this.http.get<any>(`${this.baseUrl}/Users/rating/${this.profileId}`)
       .subscribe({
         next: (response) => {
-          this.displayRating = response.rating;
+          this.statusMessage = response.status ?? null;
+          if (this.fixedRating !== undefined) {
+            this.displayRating = this.fixedRating;
+          } else if (response.rating !== null && response.rating !== undefined) {
+            this.displayRating = response.rating;
+          } else {
+            this.displayRating = 0;
+          }
+          this.voteCount = response.voteCount ?? 0;
           this.updateStars();
           this.loaded = true;
         },
-        error: (err) => {
-          console.error('Error loading rating:', err);
-          // Fallback на случайный рейтинг при ошибке
-          this.displayRating = this.getRandomRating(this.profileId);
-          this.updateStars();
-          this.loaded = true;
-        }
+        error: () => { this.statusMessage = 'Рейтинг недоступен'; this.loaded = true; }
       });
-  }
-
-  private getRandomRating(profileId: string): number {
-    if (!profileId) return 0;
-
-    if (!this.ratingCache.has(profileId)) {
-      // Генерируем число от 0 до 10 с одним знаком после запятой
-      // Используем profileId как seed для стабильности
-      const seed = profileId.split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
-      const random = (Math.sin(seed) * 10000) - Math.floor(Math.sin(seed) * 10000);
-      const rating = Math.round(random * 100) / 10; // 0-10 с одним знаком после запятой
-      this.ratingCache.set(profileId, Math.min(10, Math.max(0, rating)));
-    }
-    return this.ratingCache.get(profileId) || 0;
   }
 
   private updateStars(): void {

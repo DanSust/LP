@@ -1,5 +1,6 @@
 export const environment = {
   production: true,
+  local: false,
   apiUrl: 'https://made4love.ru/api',  // HTTPS для продакшена
   journalApiUrl: 'https://made4love.ru/api',
   hubUrl: 'https://made4love.ru/hub',

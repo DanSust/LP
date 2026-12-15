@@ -12,7 +12,12 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 
 export type ConfirmDialogTone = 'default' | 'danger' | 'warning';
-export type ConfirmDialogIcon = 'block' | 'flag' | 'alert' | 'question' | 'trash';
+export type ConfirmDialogIcon = 'block' | 'flag' | 'alert' | 'question' | 'trash' | 'star';
+
+export interface ConfirmDialogReviewOptions {
+  criteria: { key: string; label: string }[];
+  tags: { value: string; label: string }[];
+}
 
 export interface ConfirmDialogCommentOptions {
   label?: string;
@@ -30,11 +35,16 @@ export interface ConfirmDialogOptions {
   icon?: ConfirmDialogIcon;
   /** Если задано, в диалоге появляется поле для комментария. */
   comment?: ConfirmDialogCommentOptions;
+  /** Если задано, в диалоге показывается форма оценки. */
+  review?: ConfirmDialogReviewOptions;
 }
 
 export interface ConfirmDialogResult {
   confirmed: boolean;
   comment: string;
+  rating?: number;
+  criteria?: Record<string, boolean>;
+  tag?: string;
 }
 
 @Component({
@@ -45,6 +55,7 @@ export interface ConfirmDialogResult {
     <div class="backdrop" [class.closing]="closing" (click)="cancel()">
       <div
         class="dialog"
+        [class.dialog-review]="!!reviewOptions"
         [class.dialog-danger]="tone === 'danger'"
         [class.dialog-warning]="tone === 'warning'"
         role="dialog"
@@ -74,6 +85,9 @@ export interface ConfirmDialogResult {
                 <svg viewBox="0 0 24 24">
                   <path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z" />
                 </svg>
+              }
+              @case ('star') {
+                <svg viewBox="0 0 24 24"><path d="m12 17.27 5.18 3.13-1.64-7.03L21 8.64l-7.19-.61L12 1.5 9.19 8.03 2 8.64l5.46 4.73-1.64 7.03z" /></svg>
               }
               @default {
                 <svg viewBox="0 0 24 24">
@@ -112,11 +126,38 @@ export interface ConfirmDialogResult {
           </div>
         }
 
+        @if (reviewOptions) {
+          <div class="review-form">
+            <div class="review-label">Оценка</div>
+            <div class="review-stars" role="radiogroup" aria-label="Общая оценка">
+              @for (star of reviewStars; track star) {
+                <button type="button" role="radio" [attr.aria-checked]="rating === star"
+                  [attr.aria-label]="star + ' из 5'" [class.selected]="rating >= star"
+                  (click)="rating = star"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 6.5 7 .9-5 4.8 1.2 7L12 17.8 5.8 21.2 7 14.2 2 9.4l7-.9L12 2z" /></svg></button>
+              }
+            </div>
+            <div class="review-label">Что запомнилось?</div>
+            <div class="review-tags">
+              @for (criterion of reviewOptions.criteria; track criterion.key) {
+                <label class="review-tag" [class.selected]="criteria[criterion.key]">
+                  <input type="checkbox" [(ngModel)]="criteria[criterion.key]">{{ criterion.label }}
+                </label>
+              }
+              @for (option of reviewOptions.tags; track option.value) {
+                <button type="button" class="review-tag" [class.selected]="tag === option.value"
+                  [class.danger]="option.value === 'fake' || option.value === 'spam'"
+                  (click)="tag = tag === option.value ? '' : option.value">{{ option.label }}</button>
+              }
+            </div>
+          </div>
+        }
+
         <div class="dialog-actions">
           <button type="button" class="btn btn-cancel" (click)="cancel()" #cancelButton>
             {{ cancelText }}
           </button>
-          <button type="button" class="btn btn-confirm" (click)="confirm()" #confirmButton>
+          <button type="button" class="btn btn-confirm" (click)="confirm()" #confirmButton
+            [disabled]="!!reviewOptions && !rating">
             {{ confirmText }}
           </button>
         </div>
@@ -353,6 +394,56 @@ export interface ConfirmDialogResult {
         box-shadow: 0 10px 24px rgba(239, 108, 0, 0.3);
       }
 
+      .dialog-review {
+        width: min(420px, 100%);
+        padding: 24px;
+        border-radius: 20px;
+        background:
+          radial-gradient(120% 120% at 0% 0%, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 55%),
+          linear-gradient(160deg, #5b8098 0%, #6f93ab 55%, #7ba0b7 100%);
+      }
+      .dialog-review .dialog-icon { display: none; }
+      .dialog-review .dialog-title { font-size: 1.1rem; margin-bottom: 6px; }
+      .dialog-review .dialog-message { color: #b0c4de; font-size: .85rem; line-height: 1.4; }
+      .dialog-review .review-form { margin-top: 18px; }
+      .dialog-review .review-label {
+        margin: 0 0 8px;
+        color: #b0c4de;
+        font-size: .75rem;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+      }
+      .dialog-review .review-stars { display: flex; justify-content: center; gap: 8px; margin: 12px 0 20px; }
+      .dialog-review .review-stars button {
+        width: 44px; height: 44px; padding: 0; border: 0; background: transparent;
+        color: rgba(255,255,255,.3); cursor: pointer; transition: transform .15s, color .15s;
+      }
+      .dialog-review .review-stars svg { width: 100%; height: 100%; fill: currentColor; }
+      .dialog-review .review-stars button.selected { color: #f4b860; transform: scale(1.1); }
+      .dialog-review .review-stars button:hover { transform: scale(1.15); }
+      .dialog-review .review-tags { display: flex; flex-wrap: wrap; gap: 8px; }
+      .dialog-review .review-tag {
+        display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px;
+        border: 1px solid rgba(255,255,255,.2); border-radius: 999px;
+        background: rgba(255,255,255,.1); color: #fff; font: inherit; font-size: .8rem;
+        cursor: pointer; transition: background .15s, border-color .15s;
+      }
+      .dialog-review .review-tag input { width: 14px; height: 14px; margin: 0; accent-color: #4a90e2; }
+      .dialog-review .review-tag.selected { background: #4a90e2; border-color: #4a90e2; }
+      .dialog-review .review-tag.danger.selected { background: #e8436b; border-color: #e8436b; }
+      .dialog-review .dialog-actions { gap: 10px; margin-top: 24px; }
+      .dialog-review .btn-cancel {
+        background: rgba(255,255,255,.1);
+        color: #fff;
+        border: 1px solid rgba(255,255,255,.22);
+      }
+      .dialog-review .btn-cancel:hover { background: rgba(255,255,255,.18); }
+      .dialog-review.dialog-warning .btn-confirm {
+        background: linear-gradient(135deg, #ff9800, #ef6c00);
+        box-shadow: 0 10px 24px rgba(239,108,0,.3);
+      }
+      .dialog-review .btn-confirm:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+
       .btn-confirm:hover {
         transform: translateY(-1px);
         filter: brightness(1.05);
@@ -414,6 +505,11 @@ export class ConfirmDialogComponent {
   tone: ConfirmDialogTone = 'default';
   icon: ConfirmDialogIcon | '' = '';
   commentOptions?: ConfirmDialogCommentOptions;
+  reviewOptions?: ConfirmDialogReviewOptions;
+  readonly reviewStars = [1, 2, 3, 4, 5];
+  criteria: Record<string, boolean> = {};
+  rating = 0;
+  tag = '';
   comment = '';
   closing = false;
 
@@ -436,17 +532,22 @@ export class ConfirmDialogComponent {
     this.tone = options.tone ?? 'default';
     this.icon = options.icon ?? '';
     this.commentOptions = options.comment;
+    this.reviewOptions = options.review;
+    this.criteria = Object.fromEntries((options.review?.criteria ?? []).map(item => [item.key, false]));
+    this.rating = 0;
+    this.tag = '';
   }
 
   /** Вызывается сервисом после вставки диалога в DOM. */
   focusInitial(): void {
     const target = this.commentInput?.nativeElement
-      ?? (this.tone === 'danger' ? this.cancelButton?.nativeElement : this.confirmButton?.nativeElement);
+      ?? (this.reviewOptions || this.tone === 'danger' ? this.cancelButton?.nativeElement : this.confirmButton?.nativeElement);
 
     target?.focus({ preventScroll: true });
   }
 
   confirm(): void {
+    if (this.reviewOptions && !this.rating) return;
     this.close(true);
   }
 
@@ -469,7 +570,8 @@ export class ConfirmDialogComponent {
 
     const result: ConfirmDialogResult = {
       confirmed,
-      comment: confirmed ? this.comment.trim() : ''
+      comment: confirmed ? this.comment.trim() : '',
+      ...(confirmed && this.reviewOptions ? { rating: this.rating, criteria: { ...this.criteria }, tag: this.tag } : {})
     };
 
     setTimeout(() => this.closed.emit(result), 160);

@@ -18,14 +18,17 @@ namespace LP.Server.Controllers
     {
         private readonly ILikeRestrictionService _likeService;
         private readonly IDialogStartersService _dialogStartersService;
+        private readonly IWebHostEnvironment _environment;
         public ChatsController(
             ApplicationContext context,
             ILikeRestrictionService likeService,
-            IDialogStartersService dialogStartersService
+            IDialogStartersService dialogStartersService,
+            IWebHostEnvironment environment
             ) : base(context)
         {
             _likeService = likeService;
             _dialogStartersService = dialogStartersService;
+            _environment = environment;
         }
 
         [Authorize]
@@ -159,6 +162,7 @@ namespace LP.Server.Controllers
                 using var transaction = await _context.Database.BeginTransactionAsync();
                 try
                 {
+                    await _context.ChatReviews.Where(x => x.ChatId == id).ExecuteDeleteAsync();
                     await _context.Messages.Where(x => x.ChatId == id).ExecuteDeleteAsync();
                     _context.Chats.Remove(chat);
                     await _context.SaveChangesAsync();
@@ -234,6 +238,102 @@ namespace LP.Server.Controllers
                 })
                 .ToListAsync()
             );
+        }
+
+        [Authorize]
+        [HttpGet("review-criteria")]
+        public async Task<IActionResult> GetReviewCriteria()
+        {
+            var criteria = await _context.ReviewCriteria.AsNoTracking()
+                .Where(x => x.IsActive)
+                .OrderBy(x => x.SortOrder)
+                .Select(x => new { x.Code, x.Name })
+                .ToListAsync();
+
+            return Ok(criteria);
+        }
+
+        [Authorize]
+        [HttpGet("{id:guid}/review")]
+        public async Task<IActionResult> GetReviewStatus(Guid id)
+        {
+            var chat = await _context.Chats.AsNoTracking().FirstOrDefaultAsync(c => c.Id == id);
+            if (chat == null) return NotFound();
+            if (chat.Owner != UserId && chat.UserId != UserId) return Forbid();
+
+            var ratedUserId = chat.Owner == UserId ? chat.UserId : chat.Owner;
+            var myReview = await _context.ChatReviews.AsNoTracking()
+                .AnyAsync(r => r.ChatId == id && r.ReviewerId == UserId);
+            var eligible = _environment.IsDevelopment();
+            if (!eligible)
+            {
+                var ownMessages = await _context.Messages.CountAsync(m => m.ChatId == id && m.UserId == UserId && m.MessageType == 0);
+                var otherMessages = await _context.Messages.CountAsync(m => m.ChatId == id && m.UserId == ratedUserId && m.MessageType == 0);
+                eligible = chat.Time <= DateTime.Now.AddHours(-24) && ownMessages >= 3 && otherMessages >= 3;
+            }
+
+            return Ok(new
+            {
+                eligible,
+                hasVoted = myReview
+            });
+        }
+
+        [Authorize]
+        [HttpPost("{id:guid}/review")]
+        public async Task<IActionResult> SubmitReview(Guid id, [FromBody] CreateChatReview request)
+        {
+            if (request.Rating is < 1 or > 5) return BadRequest(new { error = "Оценка должна быть от 1 до 5" });
+            var allowedTags = new[] { "pleasant", "fake", "spam" };
+            if (request.Tag != null && !allowedTags.Contains(request.Tag)) return BadRequest(new { error = "Некорректная метка" });
+
+            var chat = await _context.Chats.FirstOrDefaultAsync(c => c.Id == id);
+            if (chat == null) return NotFound();
+            if (chat.Owner != UserId && chat.UserId != UserId) return Forbid();
+            var ratedUserId = chat.Owner == UserId ? chat.UserId : chat.Owner;
+            if (!_environment.IsDevelopment())
+            {
+                if (chat.Time > DateTime.Now.AddHours(-24))
+                    return BadRequest(new { error = "Оценить диалог можно через 24 часа после его создания" });
+
+                var messageCounts = await _context.Messages.Where(m => m.ChatId == id && m.MessageType == 0)
+                    .GroupBy(m => m.UserId).Select(g => new { UserId = g.Key, Count = g.Count() }).ToListAsync();
+                if ((messageCounts.FirstOrDefault(x => x.UserId == UserId)?.Count ?? 0) < 3 ||
+                    (messageCounts.FirstOrDefault(x => x.UserId == ratedUserId)?.Count ?? 0) < 3)
+                    return BadRequest(new { error = "Для оценки нужно не менее трёх сообщений от каждого участника" });
+            }
+
+            if (await _context.ChatReviews.AnyAsync(r => r.ChatId == id && r.ReviewerId == UserId))
+                return Conflict(new { error = "Вы уже оценили этот диалог" });
+
+            var selectedCodes = (request.Criteria ?? []).Distinct().ToList();
+            var selectedCriteria = await _context.ReviewCriteria
+                .Where(x => x.IsActive && selectedCodes.Contains(x.Code))
+                .ToListAsync();
+            if (selectedCriteria.Count != selectedCodes.Count)
+                return BadRequest(new { error = "Список критериев содержит неизвестные значения" });
+
+            var review = new ChatReview
+            {
+                ChatId = id, ReviewerId = UserId, RatedUserId = ratedUserId,
+                Rating = request.Rating,
+                Tag = request.Tag
+            };
+            _context.ChatReviews.Add(review);
+            _context.ChatReviewCriteria.AddRange(selectedCriteria.Select(criterion => new ChatReviewCriterion
+            {
+                ChatReviewId = review.Id,
+                ReviewCriterionId = criterion.Id
+            }));
+            await _context.SaveChangesAsync();
+            return Ok(new { submitted = true });
+        }
+
+        public sealed class CreateChatReview
+        {
+            public int Rating { get; set; }
+            public List<string> Criteria { get; set; } = [];
+            public string? Tag { get; set; }
         }
 
         [Authorize]

@@ -52,6 +52,30 @@ namespace LP.Entity.Migrations
                     b.ToTable("Chats");
                 });
 
+            modelBuilder.Entity("LP.Entity.ChatReview", b =>
+                {
+                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("ChatId").HasColumnType("uniqueidentifier");
+                    b.Property<DateTime>("CreatedAt").HasColumnType("datetime2");
+                    b.Property<string>("Tag").HasMaxLength(32).HasColumnType("nvarchar(32)");
+                    b.Property<Guid>("RatedUserId").HasColumnType("uniqueidentifier");
+                    b.Property<int>("Rating").HasColumnType("int");
+                    b.Property<Guid>("ReviewerId").HasColumnType("uniqueidentifier");
+                    b.HasKey("Id");
+                    b.HasIndex("RatedUserId");
+                    b.HasIndex("ChatId", "ReviewerId").IsUnique();
+                    b.ToTable("ChatReviews");
+                });
+
+            modelBuilder.Entity("LP.Entity.ChatReviewCriterion", b =>
+                {
+                    b.Property<Guid>("ChatReviewId").HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("ReviewCriterionId").HasColumnType("uniqueidentifier");
+                    b.HasKey("ChatReviewId", "ReviewCriterionId");
+                    b.HasIndex("ReviewCriterionId");
+                    b.ToTable("ChatReviewCriteria");
+                });
+
             modelBuilder.Entity("LP.Entity.City", b =>
                 {
                     b.Property<Guid>("Id")
@@ -701,6 +725,33 @@ namespace LP.Entity.Migrations
                         .HasDatabaseName("IX_Rejects_Owner_UserId");
 
                     b.ToTable("Rejects");
+                });
+
+            modelBuilder.Entity("LP.Entity.ChatReviewCriterion", b =>
+                {
+                    b.HasOne("LP.Entity.ChatReview", null)
+                        .WithMany()
+                        .HasForeignKey("ChatReviewId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("LP.Entity.ReviewCriterion", null)
+                        .WithMany()
+                        .HasForeignKey("ReviewCriterionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("LP.Entity.ReviewCriterion", b =>
+                {
+                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uniqueidentifier");
+                    b.Property<string>("Code").IsRequired().HasMaxLength(64).HasColumnType("nvarchar(64)");
+                    b.Property<bool>("IsActive").HasColumnType("bit");
+                    b.Property<string>("Name").IsRequired().HasMaxLength(200).HasColumnType("nvarchar(200)");
+                    b.Property<int>("SortOrder").HasColumnType("int");
+                    b.HasKey("Id");
+                    b.HasIndex("Code").IsUnique();
+                    b.ToTable("ReviewCriteria");
                 });
 
             modelBuilder.Entity("LP.Entity.User", b =>

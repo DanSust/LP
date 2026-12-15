@@ -2,7 +2,6 @@
 using LP.Entity;
 using LP.Server.DTO;
 using LP.Server.Services;
-using LP.Server.Services.Rating;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
@@ -26,13 +25,11 @@ namespace LP.Server.Controllers
     public class UsersController(
         ApplicationContext context, 
         IAuthService authService,
-        IRatingService ratingService,
         IWebHostEnvironment env,
         Services.LocalAIService aiService) : BaseAuthController(context)
     {
         private readonly ApplicationContext _context = context;
         private readonly IAuthService _authService = authService;
-        private readonly IRatingService _ratingService = ratingService;
         private readonly IWebHostEnvironment _env = env;
         private readonly Services.LocalAIService _aiService = aiService;
 
@@ -725,12 +722,14 @@ namespace LP.Server.Controllers
         {
             try
             {
-                var rating = await _ratingService.CalculateUserRating(userId);
-                return Ok(rating);
-            }
-            catch (ArgumentException ex)
-            {
-                return NotFound(ex.Message);
+                if (!await _context.Users.AnyAsync(u => u.Id == userId)) return NotFound();
+                var reviews = _context.ChatReviews.Where(r => r.RatedUserId == userId);
+                var count = await reviews.CountAsync();
+                var sum = await reviews.SumAsync(r => r.Rating);
+                const double priorCount = 10;
+                const double platformMean = 4.2;
+                var bayesianRating = (priorCount * platformMean + sum) / (priorCount + count);
+                return Ok(new { rating = Math.Round(bayesianRating * 2, 1), voteCount = count });
             }
             catch (Exception ex)
             {

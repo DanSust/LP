@@ -24,6 +24,8 @@ import { ConfirmDialogService } from './../common/confirm-dialog.service';
 import { DialogStarter, DialogStartersService } from './dialog-starters.service';
 
 import { AppIconComponent } from '../common/app-icon.component';
+import { ChatReviewComponent } from './chat-review.component';
+import { environment } from '../../environments/environment';
 const QUOTE_DELIMITER = '[[[QUOTE:';
 const QUOTE_END = ']]]';
 const EMOJIS = [
@@ -43,7 +45,7 @@ const EMOJIS = [
   selector: 'app-chat',
   standalone: true,
   imports: [CommonModule, FormsModule, UserAvatarComponent, ParseQuotePipe, MatMenuModule, SplashScreenComponent,
-    AppIconComponent
+    AppIconComponent, ChatReviewComponent
   ],
   templateUrl: './chat.component.html',
   styleUrl: './chat.component.scss'
@@ -51,6 +53,9 @@ const EMOJIS = [
 export class ChatView {
   @ViewChild('messageContainer') messageContainer?: ElementRef<HTMLElement>;
   @ViewChild('messageInput') messageInput?: ElementRef<HTMLTextAreaElement>;
+  @ViewChild(ChatReviewComponent) chatReview?: ChatReviewComponent;
+
+  readonly isLocalEnvironment = environment.local;
 
   newMessage = '';
   chatService = inject(ChatService);
@@ -155,6 +160,10 @@ export class ChatView {
     if (otherUserId) {
       void this.router.navigate(['/vote', otherUserId]);
     }
+  }
+
+  openChatReview(): void {
+    this.chatReview?.open();
   }
 
   @HostListener('document:click', ['$event'])

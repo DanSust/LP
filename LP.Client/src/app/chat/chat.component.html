@@ -17,29 +17,36 @@
     <span class="participant-name">{{ participantName() }}</span>
 
     <div class="menu-container">
-      <button mat-icon-button [matMenuTriggerFor]="chatMenu" class="menu-button">
+      <button mat-icon-button [matMenuTriggerFor]="chatMenu" class="menu-button" style="color:white">
         <app-icon name="more_vert"></app-icon>
       </button>
 
       <mat-menu #chatMenu="matMenu" class="chat-menu" xPosition="before" panelClass="chat-menu-panel">
+        @if (isLocalEnvironment) {
+        <button mat-menu-item (click)="openChatReview()">
+          <app-icon name="star"></app-icon>
+          <span>&nbsp;Оценить собеседника</span>
+        </button>
+        }
         <!--<button mat-menu-item (click)="analizeChat()">
           <app-icon name="auto_awesome"></app-icon>
           <span>Анализ чата AI</span>
         </button>-->
         <button mat-menu-item (click)="deleteChat()">
           <app-icon name="delete"></app-icon>
-          <span>Удалить чат</span>
+          <span>&nbsp;Удалить чат</span>
         </button>
         <button mat-menu-item (click)="blockUser()">
           <app-icon name="block"></app-icon>
-          <span>Заблокировать</span>
+          <span>&nbsp;Заблокировать</span>
         </button>
         <button mat-menu-item (click)="reportSpam()">
           <app-icon name="flag"></app-icon>
-          <span>Сообщить о спаме</span>
+          <span>&nbsp;Сообщить о спаме</span>
         </button>
       </mat-menu>
     </div>
+    <app-chat-review [chatId]="chatService.activeChatId()" style="display: none" />
   </div>
 
   @if (emptyChatExpiry(); as expiry) {
