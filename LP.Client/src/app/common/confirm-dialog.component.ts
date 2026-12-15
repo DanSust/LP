@@ -31,6 +31,7 @@ export interface ConfirmDialogOptions {
   details?: string[];
   confirmText?: string;
   cancelText?: string;
+  showCancel?: boolean;
   tone?: ConfirmDialogTone;
   icon?: ConfirmDialogIcon;
   /** Если задано, в диалоге появляется поле для комментария. */
@@ -153,9 +154,11 @@ export interface ConfirmDialogResult {
         }
 
         <div class="dialog-actions">
-          <button type="button" class="btn btn-cancel" (click)="cancel()" #cancelButton>
-            {{ cancelText }}
-          </button>
+          @if (showCancel) {
+            <button type="button" class="btn btn-cancel" (click)="cancel()" #cancelButton>
+              {{ cancelText }}
+            </button>
+          }
           <button type="button" class="btn btn-confirm" (click)="confirm()" #confirmButton
             [disabled]="!!reviewOptions && !rating">
             {{ confirmText }}
@@ -502,6 +505,7 @@ export class ConfirmDialogComponent {
   details: string[] = [];
   confirmText = 'Подтвердить';
   cancelText = 'Отмена';
+  showCancel = true;
   tone: ConfirmDialogTone = 'default';
   icon: ConfirmDialogIcon | '' = '';
   commentOptions?: ConfirmDialogCommentOptions;
@@ -529,6 +533,7 @@ export class ConfirmDialogComponent {
     this.details = options.details ?? [];
     this.confirmText = options.confirmText ?? 'Подтвердить';
     this.cancelText = options.cancelText ?? 'Отмена';
+    this.showCancel = options.showCancel ?? true;
     this.tone = options.tone ?? 'default';
     this.icon = options.icon ?? '';
     this.commentOptions = options.comment;
@@ -541,7 +546,9 @@ export class ConfirmDialogComponent {
   /** Вызывается сервисом после вставки диалога в DOM. */
   focusInitial(): void {
     const target = this.commentInput?.nativeElement
-      ?? (this.reviewOptions || this.tone === 'danger' ? this.cancelButton?.nativeElement : this.confirmButton?.nativeElement);
+      ?? (this.showCancel && (this.reviewOptions || this.tone === 'danger')
+        ? this.cancelButton?.nativeElement
+        : this.confirmButton?.nativeElement);
 
     target?.focus({ preventScroll: true });
   }

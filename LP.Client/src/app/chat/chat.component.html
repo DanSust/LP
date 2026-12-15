@@ -21,13 +21,11 @@
         <app-icon name="more_vert"></app-icon>
       </button>
 
-      <mat-menu #chatMenu="matMenu" class="chat-menu" xPosition="before" panelClass="chat-menu-panel">
-        @if (isLocalEnvironment) {
+      <mat-menu #chatMenu="matMenu" class="chat-menu" xPosition="before" panelClass="chat-menu-panel">        
         <button mat-menu-item (click)="openChatReview()">
           <app-icon name="star"></app-icon>
           <span>&nbsp;Оценить собеседника</span>
-        </button>
-        }
+        </button>        
         <!--<button mat-menu-item (click)="analizeChat()">
           <app-icon name="auto_awesome"></app-icon>
           <span>Анализ чата AI</span>

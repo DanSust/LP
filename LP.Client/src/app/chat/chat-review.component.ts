@@ -52,7 +52,7 @@ export class ChatReviewComponent {
         title: 'Вы уже оценили этот диалог',
         message: 'Повторно отправить оценку нельзя.',
         confirmText: 'Понятно',
-        cancelText: 'Закрыть',
+        showCancel: false,
         icon: 'star'
       });
       return;
@@ -63,7 +63,7 @@ export class ChatReviewComponent {
         title: 'Оценка пока недоступна',
         message: 'Голосование откроется после 24 часов и трёх обычных сообщений от каждого участника.',
         confirmText: 'Понятно',
-        cancelText: 'Закрыть',
+        showCancel: false,
         icon: 'alert'
       });
       return;
