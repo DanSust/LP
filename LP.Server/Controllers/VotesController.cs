@@ -645,6 +645,41 @@ namespace LP.Server.Controllers
                 // Коэффициент: градусы в км
                 const double KmPerDegree = 111.0;
 
+                // Для расстояния используем точную геолокацию, если она передана.
+                // Иначе берём координаты выбранного города или города профиля пользователя.
+                double? originLatitude = null;
+                double? originLongitude = null;
+                if (filters.UseGeolocation && filters.Latitude.HasValue && filters.Longitude.HasValue)
+                {
+                    originLatitude = filters.Latitude.Value;
+                    originLongitude = filters.Longitude.Value;
+                }
+                else
+                {
+                    var originCityId = Guid.TryParse(filters.CityId, out var selectedCityId)
+                        ? selectedCityId
+                        : await _context.Profiles
+                            .AsNoTracking()
+                            .Where(p => p.UserId == userId)
+                            .Select(p => p.CityId)
+                            .FirstOrDefaultAsync();
+
+                    if (originCityId != Guid.Empty)
+                    {
+                        var originCity = await _context.Cities
+                            .AsNoTracking()
+                            .Where(c => c.Id == originCityId)
+                            .Select(c => new { c.Latitude, c.Longitude })
+                            .FirstOrDefaultAsync();
+
+                        if (originCity != null)
+                        {
+                            originLatitude = (double)originCity.Latitude;
+                            originLongitude = (double)originCity.Longitude;
+                        }
+                    }
+                }
+
                 // Пагинация
                 var maxResults = _configuration.GetValue<int>("Search:MaxResults", 100);
                 if (maxResults <= 0) maxResults = 100;
@@ -664,13 +699,13 @@ namespace LP.Server.Controllers
                 // Если геолокация — считаем границы квадрата для грубого фильтра
                 double? minLat = null, maxLat = null, minLon = null, maxLon = null;
 
-                if (filters.UseGeolocation && filters.Latitude.HasValue && filters.Longitude.HasValue)
+                if (filters.UseGeolocation && originLatitude.HasValue && originLongitude.HasValue)
                 {
                     var delta = filters.RadiusKm / KmPerDegree;
-                    minLat = filters.Latitude.Value - delta;
-                    maxLat = filters.Latitude.Value + delta;
-                    minLon = filters.Longitude.Value - delta;
-                    maxLon = filters.Longitude.Value + delta;
+                    minLat = originLatitude.Value - delta;
+                    maxLat = originLatitude.Value + delta;
+                    minLon = originLongitude.Value - delta;
+                    maxLon = originLongitude.Value + delta;
                 }
 
                 var query = _context.Users
@@ -716,14 +751,24 @@ namespace LP.Server.Controllers
                     }
                 }
 
-                // Подсчет общего количества для пагинации (опционально)
-                var totalCount = Math.Min(await query.CountAsync(), maxResults);
+                // SortGuid задаёт случайный, но стабильный порядок в рамках одного поиска.
+                // Это позволяет менять набор между новыми поисками и сохранять пагинацию.
+                var sortSeed = filters.SortGuid == Guid.Empty ? Guid.NewGuid() : filters.SortGuid;
+                var matchedCount = await query.CountAsync();
+                var candidateCount = Math.Min(matchedCount, maxResults);
+                var maxCandidateOffset = matchedCount - candidateCount;
+                var seedValue = BitConverter.ToUInt32(sortSeed.ToByteArray(), 0);
+                var candidateOffset = maxCandidateOffset == 0
+                    ? 0
+                    : (int)(seedValue % ((uint)maxCandidateOffset + 1));
 
-                // Загружаем данные с пагинацией
+                // Сначала берём случайное окно кандидатов по стабильному ключу.
+                // Пагинацию применяем после сортировки результатов, чтобы страницы
+                // одного поиска использовали один и тот же порядок.
                 var data = await query
-                    .OrderBy(x => filters.SortGuid) // Можно изменить на нужный порядок
-                    .Skip(skip)
-                    .Take(take)
+                    .OrderBy(x => x.User.Id)
+                    .Skip(candidateOffset)
+                    .Take(candidateCount)
                     .Select(x => new
                     {
                         UserId = x.User.Id,
@@ -735,15 +780,11 @@ namespace LP.Server.Controllers
                         CityName = x.City.Name,
                         Lat = x.City.Latitude,
                         Lon = x.City.Longitude,
-                        Distance = filters.UseGeolocation && filters.Latitude.HasValue && filters.Longitude.HasValue
-                            //? (double)Math.Sqrt((double)Math.Pow((double)(x.City.Latitude - filters.Latitude.Value) * KmPerDegree, 2) +
-                            //                    ((double)x.City.Longitude - filters.Longitude.Value) * KmPerDegree * 
-                            //                    (double)Math.Cos(filters.Latitude.Value * Math.PI / 180)):0,
-
+                        Distance = originLatitude.HasValue && originLongitude.HasValue
                             ? Math.Round(
-                                (double)Math.Pow(((double)x.City.Latitude - filters.Latitude.Value) * KmPerDegree, 2) +
-                                (double)Math.Pow(((double)x.City.Longitude - filters.Longitude.Value) * KmPerDegree *
-                                                 (double)Math.Cos(filters.Latitude.Value * Math.PI / 180), 2), 0)
+                                (double)Math.Pow(((double)x.City.Latitude - originLatitude.Value) * KmPerDegree, 2) +
+                                (double)Math.Pow(((double)x.City.Longitude - originLongitude.Value) * KmPerDegree *
+                                                 (double)Math.Cos(originLatitude.Value * Math.PI / 180), 2), 0)
                             : (double?)null,
                         PhotoId = _context.PhotoMain
                             .Where(pm => pm.User.Id == x.User.Id)
@@ -756,7 +797,8 @@ namespace LP.Server.Controllers
                     })
                     .ToListAsync();
 
-                // Преобразуем в формат для фронтенда
+                // Случайный порядок меняет выдачу для нового seed; расстояние
+                // используется как дополнительная сортировка в рамках этого порядка.
                 var result = data.Select(x => new
                 {
                     photoId = x.PhotoId != Guid.Empty ? x.PhotoId.ToString() : null,
@@ -767,8 +809,11 @@ namespace LP.Server.Controllers
                     cityId = x.CityId.ToString(),
                     distance = x.Distance.HasValue ? (double)Math.Round(Math.Sqrt(x.Distance.Value), 0) : (double?)null
                 })
-                .OrderBy(x => x.distance)
+                .OrderBy(x => GetSeededGuidOrder(x.userId, sortSeed))
+                .ThenBy(x => x.distance)
                 .Distinct()
+                .Skip(skip)
+                .Take(take)
                 .ToList();
 
                 return Ok(result);
@@ -777,6 +822,18 @@ namespace LP.Server.Controllers
             {
                 return StatusCode(500, new { message = "Ошибка при поиске: " + ex.Message });
             }
+        }
+
+        private static Guid GetSeededGuidOrder(Guid userId, Guid seed)
+        {
+            var userBytes = userId.ToByteArray();
+            var seedBytes = seed.ToByteArray();
+            for (var i = 0; i < userBytes.Length; i++)
+            {
+                userBytes[i] ^= seedBytes[i];
+            }
+
+            return new Guid(userBytes);
         }
 
     }

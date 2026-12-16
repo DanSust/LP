@@ -721,6 +721,8 @@ export class SearchComponent implements OnInit, AfterViewInit, OnDestroy {
 
   applyFilters(): void {    
     this.showFilters = false;
+    // Новый seed для нового поиска; следующие страницы используют тот же seed.
+    this.sortGUID = generateGUID();
     this.resetPagination();
     this.pageStateService.clearState('search');
     this.persistAgeFilters();
