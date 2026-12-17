@@ -2,11 +2,11 @@
 
 <div class="journal-page">
   <header class="journal-hero">
-    <h1>Отношения, города и события</h1>
+    <h1>Истории, события и общение</h1>
     <p style="color: wheat">Журнал Made4Love</p>
     <p class="lead">
-      Разборы, городские подборки и материалы о знакомствах без клише.
-      Каждый текст проверен редакцией, источник указан.
+      Материалы, которые помогают знакомиться спокойнее и осознаннее: идеи для первых встреч,
+      разговоры об отношениях и полезные заметки о городских событиях.
     </p>
   </header>
 
@@ -17,13 +17,12 @@
         <p>{{ error }}</p>
         <button type="button" class="btn-primary" (click)="retry()">Попробовать снова</button>
       </div>
-    } @else if (items.length === 0) {
+    } @else if (items.length === 0 && !hasPrevPage) {
       <div class="state">
         <app-icon name="menu_book"></app-icon>
-        <h2>Журнал скоро пополнится</h2>
+        <h2>Журнал пока пуст</h2>
         <p>
-          Мы готовим первые материалы. Пока можно посмотреть афишу реальных
-          событий Made4Love.
+          Мы готовим первые материалы. Пока можно посмотреть события Made4Love.
         </p>
         <a routerLink="/events" class="btn-primary">Смотреть события</a>
       </div>
@@ -74,19 +73,45 @@
                   }
                 </div>
 
-                <span class="card-cta">Читать →</span>
+                <span class="card-cta">Читать</span>
+              </div>
+            </a>
+          </article>
+        }
+
+        @if (hasNextPage) {
+          <article class="journal-card journal-card--next">
+            <a class="card-link card-link--next" [routerLink]="['/journal']" [queryParams]="{ page: nextPage }" aria-label="Следующая страница журнала">
+              <div class="next-card-inner">
+                <div class="next-card-icon">
+                  <app-icon name="arrow_forward"></app-icon>
+                </div>
+                <p class="next-card-kicker">Журнал Made4Love</p>
+                <h2 class="next-card-title">Следующая страница</h2>
+                <p class="next-card-page">{{ nextPage }} / {{ totalPages }}</p>
+                <span class="card-cta">Показать ещё статьи</span>
               </div>
             </a>
           </article>
         }
       </div>
+
+      @if (hasPrevPage) {
+        <nav class="journal-pagination" aria-label="Пагинация журнала">
+          <a class="pager-link" [routerLink]="['/journal']" [queryParams]="prevPage > 1 ? { page: prevPage } : {}">
+            <app-icon name="arrow_back"></app-icon>
+            <span>Предыдущая страница</span>
+          </a>
+          <span class="pager-status">Страница {{ currentPage }} из {{ totalPages }}</span>
+        </nav>
+      }
     }
   </main>
 
   <footer class="journal-footer">
     <p>
-      Журнал Made4Love — это редакционные материалы, а не новостная лента.
-      Мы указываем первоисточники и не публикуем чужие тексты целиком.
+      Журнал Made4Love — это не новостная лента. Мы собираем материалы, которые помогают знакомиться
+      спокойнее и внимательнее.
     </p>
   </footer>
 </div>
