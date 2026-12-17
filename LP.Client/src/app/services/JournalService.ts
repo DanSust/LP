@@ -27,6 +27,11 @@ export interface PublicNewsDetail extends PublicNewsListItem {
   updatedAt?: string | null;
 }
 
+export interface PublicNewsPage {
+  items: PublicNewsListItem[];
+  totalCount: number;
+}
+
 @Injectable({ providedIn: 'root' })
 export class JournalService {
   constructor(
@@ -34,14 +39,20 @@ export class JournalService {
     @Inject(API_BASE_URL) private readonly baseUrl: string
   ) {}
 
-  list(topic?: string): Observable<PublicNewsListItem[]> {
-    let params = new HttpParams().set('pageSize', 100);
+  list(page = 1, pageSize = 9, topic?: string, offset?: number): Observable<PublicNewsPage> {
+    let params = new HttpParams()
+      .set('page', page)
+      .set('pageSize', pageSize);
+
+    if (offset !== undefined) {
+      params = params.set('offset', offset);
+    }
 
     if (topic) {
       params = params.set('topic', topic);
     }
 
-    return this.http.get<PublicNewsListItem[]>(`${this.baseUrl}/Journal/public`, { params });
+    return this.http.get<PublicNewsPage>(`${this.baseUrl}/Journal/public`, { params });
   }
 
   getBySlug(slug: string): Observable<PublicNewsDetail> {

@@ -27,18 +27,21 @@ public sealed class JournalController : RedisController
 
     [AllowAnonymous]
     [HttpGet("public")]
-    public async Task<ActionResult<IReadOnlyList<PublicNewsListItemDto>>> PublicList(
+    public async Task<ActionResult<PublicNewsPagedDto>> PublicList(
         [FromQuery] string? topic,
         [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 30)
+        [FromQuery] int pageSize = 30,
+        [FromQuery] int? offset = null)
     {
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
+        // offset явно задаёт окно выборки; без него сохраняем обычную page/pageSize-пагинацию
+        var skip = Math.Max(0, offset ?? (page - 1) * pageSize);
         var normalizedTopic = string.IsNullOrWhiteSpace(topic) ? "all" : topic.Trim().ToLowerInvariant();
         var version = await GetCacheVersionAsync();
-        var cacheKey = $"journal:v{version}:list:{normalizedTopic}:{page}:{pageSize}";
+        var cacheKey = $"journal:v{version}:list:{normalizedTopic}:{page}:{pageSize}:{skip}";
 
-        var items = await GetFromCacheSafeAsync<IReadOnlyList<PublicNewsListItemDto>>(cacheKey, async () =>
+        var payload = await GetFromCacheSafeAsync<PublicNewsPagedDto>(cacheKey, async () =>
         {
             var query = _context.NewsItems
                 .AsNoTracking()
@@ -50,9 +53,10 @@ public sealed class JournalController : RedisController
                 query = query.Where(item => item.Topic == topicFilter);
             }
 
+            var totalCount = await query.CountAsync();
             var rows = await query
                 .OrderByDescending(item => item.PublishedAt ?? item.CreatedAt)
-                .Skip((page - 1) * pageSize)
+                .Skip(skip)
                 .Take(pageSize)
                 .Select(item => new
                 {
@@ -70,25 +74,29 @@ public sealed class JournalController : RedisController
                 })
                 .ToListAsync();
 
-            return rows
-                .Select(item => new PublicNewsListItemDto
-                {
-                    Id = item.Id,
-                    Slug = item.Slug,
-                    Title = item.Title,
-                    Summary = item.Summary,
-                    Topic = item.Topic,
-                    Tags = SplitTags(item.Tags),
-                    City = item.City,
-                    HeroImageUrl = item.HeroImageUrl,
-                    AuthorName = item.AuthorName,
-                    AiGenerated = item.AiGenerated,
-                    PublishedAt = ToUtc(item.PublishedAt)
-                })
-                .ToList();
+            return new PublicNewsPagedDto
+            {
+                TotalCount = totalCount,
+                Items = rows
+                    .Select(item => new PublicNewsListItemDto
+                    {
+                        Id = item.Id,
+                        Slug = item.Slug,
+                        Title = item.Title,
+                        Summary = item.Summary,
+                        Topic = item.Topic,
+                        Tags = SplitTags(item.Tags),
+                        City = item.City,
+                        HeroImageUrl = item.HeroImageUrl,
+                        AuthorName = item.AuthorName,
+                        AiGenerated = item.AiGenerated,
+                        PublishedAt = ToUtc(item.PublishedAt)
+                    })
+                    .ToList()
+            };
         }, TimeSpan.FromMinutes(10));
 
-        return Ok(items);
+        return Ok(payload);
     }
 
     [HttpGet("public/{slug}")]

@@ -1,7 +1,7 @@
 import { Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { Subject, of, switchMap, takeUntil, tap } from 'rxjs';
+import { Subject, catchError, of, switchMap, takeUntil, tap } from 'rxjs';
 import { JournalService, PublicNewsListItem } from '../services/JournalService';
 import { SeoService } from '../services/SeoService';
 import { SplashScreenComponent } from '../splash/splash.component';
@@ -20,14 +20,15 @@ export class JournalViewComponent implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly destroy$ = new Subject<void>();
 
+  // 9 карточек на странице; на непоследней последняя карточка — переход на следующую.
   readonly cardsPerPage = 9;
 
   isLoading = true;
-  allItems: PublicNewsListItem[] = [];
   items: PublicNewsListItem[] = [];
   error: string | null = null;
   currentPage = 1;
   totalPages = 1;
+  totalCount = 0;
   hasNextPage = false;
   hasPrevPage = false;
   nextPage = 2;
@@ -41,30 +42,13 @@ export class JournalViewComponent implements OnInit, OnDestroy {
           const raw = Number(params.get('page') ?? '1');
           this.currentPage = Number.isFinite(raw) && raw >= 1 ? Math.floor(raw) : 1;
           this.error = null;
-        }),
-        switchMap(() => {
-          if (this.allItems.length > 0) {
-            this.applyPage();
-            this.isLoading = false;
-            return of(this.allItems);
-          }
-
           this.isLoading = true;
-          return this.journalService.list().pipe(
-            tap({
-              next: (items) => {
-                this.allItems = items;
-                this.applyPage();
-                this.isLoading = false;
-              },
-              error: (error) => {
-                console.error('Failed to load journal', error);
-                this.error = 'Не удалось загрузить журнал. Попробуйте открыть страницу чуть позже.';
-                this.isLoading = false;
-              }
-            })
-          );
         }),
+        switchMap(() => this.fetchPage(this.currentPage).pipe(
+          // не даём ошибке API оборвать подписку на queryParamMap:
+          // иначе переходы по страницам перестанут работать
+          catchError(() => of(null))
+        )),
         takeUntil(this.destroy$)
       )
       .subscribe();
@@ -77,50 +61,58 @@ export class JournalViewComponent implements OnInit, OnDestroy {
   }
 
   retry(): void {
-    this.allItems = [];
     this.isLoading = true;
     this.error = null;
-    this.journalService.list().pipe(takeUntil(this.destroy$)).subscribe({
-      next: (items) => {
-        this.allItems = items;
-        this.applyPage();
-        this.isLoading = false;
-      },
-      error: (error) => {
-        console.error('Failed to load journal', error);
-        this.error = 'Не удалось загрузить журнал. Попробуйте открыть страницу чуть позже.';
-        this.isLoading = false;
-      }
-    });
+    this.fetchPage(this.currentPage).pipe(takeUntil(this.destroy$)).subscribe();
   }
 
-  private applyPage(): void {
-    const total = this.allItems.length;
-    if (total <= this.cardsPerPage) {
-      this.currentPage = 1;
-      this.totalPages = 1;
-      this.hasNextPage = false;
-      this.hasPrevPage = false;
-      this.nextPage = 2;
-      this.prevPage = 1;
-      this.items = this.allItems;
-      this.updateSeo();
-      return;
-    }
+  private fetchPage(page: number) {
+    const articlesPerFullPage = this.cardsPerPage - 1; // 8 статей + карточка «дальше»
+    // Смещение в БД должно совпадать со сдвигом статей между страницами (8),
+    // иначе на второй странице пропускается хвост первой.
+    const request = (requestedPage: number) =>
+      this.journalService.list(
+        requestedPage,
+        this.cardsPerPage,
+        undefined,
+        articlesPerFullPage * (requestedPage - 1)
+      );
 
-    // Each non-last page shows (cardsPerPage - 1) articles + 1 "next page" card.
-    const articlesPerFullPage = this.cardsPerPage - 1;
-    const maxPage = Math.max(1, Math.ceil((total - this.cardsPerPage) / articlesPerFullPage) + 1);
+    return request(page).pipe(
+      switchMap((result) => {
+        const totalCount = result.totalCount ?? 0;
+        const maxPage = Math.max(1, Math.ceil((totalCount - this.cardsPerPage) / articlesPerFullPage) + 1);
+        const effectivePage = Math.min(Math.max(1, page), maxPage);
+        // страницу из URL за пределами диапазона догружаем уже корректным offset
+        return effectivePage === page ? of(result) : request(effectivePage);
+      }),
+      tap({
+        next: (result) => {
+          this.applyPage(result.items ?? [], result.totalCount ?? 0);
+          this.isLoading = false;
+        },
+        error: (error) => {
+          console.error('Failed to load journal', error);
+          this.error = 'Не удалось загрузить журнал. Попробуйте открыть страницу чуть позже.';
+          this.isLoading = false;
+        }
+      })
+    );
+  }
+
+  private applyPage(items: PublicNewsListItem[], totalCount: number): void {
+    this.totalCount = totalCount;
+    const articlesPerFullPage = this.cardsPerPage - 1; // 8 articles + 1 "next" card
+
+    const maxPage = Math.max(1, Math.ceil((totalCount - this.cardsPerPage) / articlesPerFullPage) + 1);
     this.currentPage = Math.min(Math.max(1, this.currentPage), maxPage);
     this.totalPages = maxPage;
 
-    const offset = articlesPerFullPage * (this.currentPage - 1);
-    const remaining = total - offset;
+    const remaining = Math.max(0, totalCount - articlesPerFullPage * (this.currentPage - 1));
     const isLastPage = remaining <= this.cardsPerPage;
-    const count = isLastPage ? remaining : articlesPerFullPage;
-
-    this.items = this.allItems.slice(offset, offset + count);
     this.hasNextPage = !isLastPage;
+    this.items = isLastPage ? items.slice(0, this.cardsPerPage) : items.slice(0, articlesPerFullPage);
+
     this.hasPrevPage = this.currentPage > 1;
     this.nextPage = this.currentPage + 1;
     this.prevPage = this.currentPage - 1;

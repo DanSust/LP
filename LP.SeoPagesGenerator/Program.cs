@@ -241,23 +241,33 @@ static async Task<int> GenerateJournalArticlePagesAsync(string distDir, string t
         ?? AppConfig.Load().ApiBase
         ?? $"{site}/api").TrimEnd('/');
 
-    var listUrl = $"{apiBase}/Journal/public?page=1&pageSize=100";
     using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
     http.DefaultRequestHeaders.Accept.ParseAdd("application/json");
     var jsonOptions = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
 
-    List<JournalArticle>? items;
+    var items = new List<JournalArticle>();
     try
     {
-        items = await http.GetFromJsonAsync<List<JournalArticle>>(listUrl, jsonOptions);
+        var page = 1;
+        const int pageSize = 100;
+        while (true)
+        {
+            var listUrl = $"{apiBase}/Journal/public?page={page}&pageSize={pageSize}";
+            var payload = await http.GetFromJsonAsync<JournalListResponse>(listUrl, jsonOptions);
+            var chunk = payload?.Items ?? [];
+            if (chunk.Count == 0) break;
+            items.AddRange(chunk);
+            if (items.Count >= (payload?.TotalCount ?? items.Count) || chunk.Count < pageSize) break;
+            page++;
+        }
     }
     catch (Exception ex)
     {
-        System.Console.Error.WriteLine($"[seo] Не удалось получить список статей журнала ({listUrl}): {ex.Message}");
+        System.Console.Error.WriteLine($"[seo] Не удалось получить список статей журнала: {ex.Message}");
         return 0;
     }
 
-    if (items is null || items.Count == 0)
+    if (items.Count == 0)
     {
         System.Console.Error.WriteLine("[seo] Список статей журнала пуст, HTML-страницы статей не созданы.");
         return 0;
@@ -388,6 +398,8 @@ internal sealed record JournalArticle(
     string? AuthorName,
     string? PublishedAt,
     string? UpdatedAt);
+
+internal sealed record JournalListResponse(List<JournalArticle>? Items, int TotalCount);
 
 internal static class Args
 {

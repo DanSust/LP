@@ -25,3 +25,9 @@ public sealed class PublicNewsDetailDto : PublicNewsListItemDto
     public DateTime? SourcePublishedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
 }
+
+public sealed class PublicNewsPagedDto
+{
+    public IReadOnlyList<PublicNewsListItemDto> Items { get; set; } = [];
+    public int TotalCount { get; set; }
+}
