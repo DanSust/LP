@@ -42,6 +42,7 @@ public sealed class UserStore : IUserStore
             if (!string.IsNullOrEmpty(claims.FullName))
                 user.Caption = claims.FullName;
 
+            await EnsureSocialEmailConfirmedAsync(user.Id);
             await _db.SaveChangesAsync();
             return user;
         }
@@ -61,6 +62,7 @@ public sealed class UserStore : IUserStore
                 existingByEmail.ProviderId = claims.ProviderId;
                 existingByEmail.LastLogin = DateTime.UtcNow;
 
+                await EnsureSocialEmailConfirmedAsync(existingByEmail.Id);
                 await _db.SaveChangesAsync();
                 return existingByEmail;
             }
@@ -94,6 +96,7 @@ public sealed class UserStore : IUserStore
         };
         _db.Profiles.Add(profile);
 
+        await EnsureSocialEmailConfirmedAsync(user.Id);
         await _db.SaveChangesAsync();
 
         _logger.LogInformation("Created new user: {UserId} via {Provider}",
@@ -146,6 +149,29 @@ public sealed class UserStore : IUserStore
     }
 
     #region Helpers
+
+    // GetOrCreateAsync используется только OAuth-провайдерами: VK, Telegram, Google.
+    // Такие пользователи считаются подтверждёнными без отдельного email-кода.
+    private async Task EnsureSocialEmailConfirmedAsync(Guid userId)
+    {
+        var confirmation = await _db.EmailConfirmations
+            .FirstOrDefaultAsync(ec => ec.UserId == userId);
+
+        if (confirmation is null)
+        {
+            _db.EmailConfirmations.Add(new EmailConfirmation
+            {
+                UserId = userId,
+                IsConfirmed = true,
+                CreatedAt = DateTime.UtcNow
+            });
+            return;
+        }
+
+        confirmation.IsConfirmed = true;
+        confirmation.ConfirmationToken = null;
+        confirmation.TokenExpires = null;
+    }
 
     private async Task<string> GenerateUsernameAsync(UserClaims claims, string provider)
     {

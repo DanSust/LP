@@ -681,8 +681,8 @@ namespace LP.Server.Controllers
                 }
 
                 // Пагинация
-                var maxResults = _configuration.GetValue<int>("Search:MaxResults", 100);
-                if (maxResults <= 0) maxResults = 100;
+                var maxResults = _configuration.GetValue<int>("Search:MaxResults", 12);
+                if (maxResults <= 0) maxResults = 12;
 
                 var page = filters.Page < 1 ? 1 : filters.Page;
                 var pageSize = filters.PageSize < 1 ? 1 : filters.PageSize;
