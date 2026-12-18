@@ -92,6 +92,15 @@
       transform: rotate(180deg);
     }
   }
+
+  // иконки теперь SVG через app-icon, а не mat-icon
+  app-icon {
+    transition: transform 0.2s ease;
+
+    &.rotate-180 {
+      transform: rotate(180deg);
+    }
+  }
 }
 
 .badge {
