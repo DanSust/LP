@@ -478,21 +478,22 @@
     font-size: 28px;
     cursor: pointer;
     background: transparent;
+    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.85));
 
     &:active {
       //transform: scale(0.95);
     }
 
     &.dislike-btn {
-      color: cornsilk;
+      color: white;      
     }
 
     &.more-btn {
-      color: antiquewhite;
+      color: white;
     }
 
     &.like-btn {
-      color: whitesmoke;      
+      color: white;
     }
 
     &.back-btn {

@@ -54,17 +54,6 @@
   </div>
   }
 
-  <!-- ПРЕВЬЮ ЦИТАТЫ НАД ПОЛЕМ ВВОДА -->
-  @if (quotedMessage()) {
-  <div class="quote-container">
-    <div class="quote-content">
-      <span class="quote-label">Ответ:</span>
-      {{ quotedMessage()?.text }}
-    </div>
-    <button class="quote-cancel" (click)="clearQuote()">✕</button>
-  </div>
-  }
-
   <div class="messages" #messageContainer>
     @if (showStarters()) {
       <div class="dialog-starters">
