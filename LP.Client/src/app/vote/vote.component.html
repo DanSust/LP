@@ -102,7 +102,8 @@
   }
   <div class="card active-card"
        [style.z-index]="10"
-       [class.dragging]="isDragging()">
+       [class.dragging]="isDragging()"
+       (scroll)="onCardScroll($event)">
     <div class="card-content">
 
       <div class="photo-wrapper"
@@ -176,6 +177,7 @@
           }
         </div>
         }
+
 
         <!--@if (cameFromSearch() && !isFullscreen()) {
   <button class="back-btn" (click)="goBackToSearch()" title="Вернуться к поиску">
@@ -327,3 +329,14 @@
 
 
 </div>
+
+<!-- Подсказка у верхнего правого края bottom-nav: мигает 3 раза и исчезает -->
+@if (!isFullscreen() && profiles().length > 0 && !detailsReached() && !hintFinished()) {
+<button class="details-hint"
+        type="button"
+        (click)="scrollToDetails($event)"
+        (animationend)="onHintAnimationEnd()"
+        aria-label="Показать подробную информацию">
+  <app-icon name="swipe_vertical" class="hint-arrow"></app-icon>
+</button>
+}

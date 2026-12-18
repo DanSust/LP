@@ -77,6 +77,12 @@ export class VoteComponent implements OnInit, AfterViewInit {
   isFullscreen = signal(false);
   isClick = signal(false);
 
+  /** Детали уже открыты — подсказка больше не нужна, пока не вернёмся наверх. */
+  detailsReached = signal(false);
+  /** Подсказка мигнула 3 раза и убралась (до следующей анкеты). */
+  hintFinished = signal(false);
+  private lastBookmarkProfileId = '';
+
   /** Просмотр своей анкеты через «Как меня видят другие» — действия недоступны. */
   isSelfPreview = signal(false);
 
@@ -106,6 +112,36 @@ export class VoteComponent implements OnInit, AfterViewInit {
   /** Онлайн-статус пользователя из чата (SignalR). */
   isOnline(profileId: string): boolean {
     return !!profileId && this.userStatusService.onlineUsers().has(profileId);
+  }
+
+  /** Плавно прокрутить активную карточку к блоку с подробной информацией. */
+  scrollToDetails(event: Event): void {
+    event.stopPropagation();
+
+    const card = this.photoContainer?.nativeElement?.querySelector('.active-card') as HTMLElement | null;
+    const details = card?.querySelector('.details-wrapper') as HTMLElement | null;
+    if (!card || !details) return;
+
+    const top = details.getBoundingClientRect().top
+      - card.getBoundingClientRect().top
+      + card.scrollTop;
+
+    this.detailsReached.set(true);
+    this.hintFinished.set(true);
+    card.scrollTo({ top, behavior: 'smooth' });
+  }
+
+  /** Показывать подсказку только в начале карточки. */
+  onCardScroll(event: Event): void {
+    const card = event.target as HTMLElement;
+    const reached = card.scrollTop > 40;
+    this.detailsReached.set(reached);
+    if (reached) this.hintFinished.set(true);
+  }
+
+  /** Анимация мигания закончена — убираем подсказку из DOM. */
+  onHintAnimationEnd(): void {
+    this.hintFinished.set(true);
   }
 
   /** Есть ли у профиля данные, которые стоит показывать в блоке «Детали». */
@@ -158,6 +194,17 @@ export class VoteComponent implements OnInit, AfterViewInit {
         console.log(`Осталось ${count} профилей, подгружаем...`);
         this.profileService.loadMoreProfiles(this.BATCH_SIZE, this.getAgeFilter());
       }
+    });
+
+    // Новая анкета — закладка снова актуальна, скролл активной карточки наверх
+    effect(() => {
+      const id = this.profiles()[0]?.id ?? '';
+      if (!id || id === this.lastBookmarkProfileId) return;
+      this.lastBookmarkProfileId = id;
+      this.detailsReached.set(false);
+      this.hintFinished.set(false);
+      const card = this.photoContainer?.nativeElement?.querySelector('.active-card') as HTMLElement | null;
+      if (card && card.scrollTop > 0) card.scrollTop = 0;
     });
   }
 
@@ -229,6 +276,9 @@ export class VoteComponent implements OnInit, AfterViewInit {
     this.isAnimating.set(false);
     this.exitDelta.set(0);
     this.imageLoaded.set(false);
+    this.detailsReached.set(false);
+    this.hintFinished.set(false);
+    this.lastBookmarkProfileId = '';
     this.pointerId = null;
     this.dragLocked = null;
     this.matchProfileId.set(null);

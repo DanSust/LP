@@ -8,7 +8,7 @@ import { CommonModule } from '@angular/common';
   template: `
     <svg
       xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 24 24"
+      [attr.viewBox]="viewBox()"
       fill="currentColor"
       aria-hidden="true"
       focusable="false">
@@ -69,6 +69,7 @@ export class AppIconComponent {
     'add': 'M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z',
     'arrow_forward': 'M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z',
     'arrow_back': 'M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z',
+    'swipe_vertical': 'M80-80v-40h93q-62-78-97.5-169T40-480q0-100 35.5-191T173-840H80v-40h180v180h-40v-133q-65 75-102.5 164.5T80-480q0 99 37.5 188.5T220-127v-133h40v180H80Zm566-46q-20 8-42 7t-42-11L295-254l7-26q5-19 19-31t34-14l99-8-117-320q-5-12 .5-22.5T355-691q12-5 23 .5t16 17.5l144 394-128 12 178 83q9 4 19 4t19-3l159-58q39-14 56.5-51.5T845-369l-62-169q-5-12 .5-23t17.5-16q12-5 23 .5t16 17.5l61 169q23 63-4.5 122.5T806-185l-160 59Zm-83-279-58-160q-5-12 .5-22.5T523-603q12-5 22.5.5T561-585l58 160-56 20Zm118-43-44-122q-5-12 .5-23t17.5-16q12-5 22.5.5T693-591l45 123-57 20Zm6 104Z',
     'check': 'M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z',
     'close': 'M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z',
     'reply': 'M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z',
@@ -89,5 +90,10 @@ export class AppIconComponent {
 
   path(): string {
     return AppIconComponent.paths[this.name] || AppIconComponent.paths['info'];
+  }
+
+  /** Иконки Material Symbols рисуются в 960-й сетке, остальные — в 24-й. */
+  viewBox(): string {
+    return this.name === 'swipe_vertical' ? '0 -960 960 960' : '0 0 24 24';
   }
 }
