@@ -45,13 +45,6 @@
                   <span class="media-placeholder">📖</span>
                   <div class="media-heading-text">
                     <h2>{{ item.title }}</h2>
-
-                    @if (item.publishedAt) {
-                      <span class="card-date">
-                        <app-icon name="calendar_today"></app-icon>
-                        {{ item.publishedAt | date: 'd MMMM yyyy' }}
-                      </span>
-                    }
                   </div>
                 </div>
 
@@ -66,12 +59,14 @@
                   <p class="card-summary">{{ item.summary }}</p>
                 }
 
-                <div class="card-meta">
-                  <span>{{ item.authorName || 'Редакция Made4Love' }}</span>
-                  @if (item.city) {
-                    <span>· {{ item.city }}</span>
-                  }
-                </div>
+                  <div class="card-meta">
+                    @if (item.publishedAt) {
+                    <span class="card-date">
+                      <app-icon name="calendar_today"></app-icon>
+                      {{ item.publishedAt | date: 'd MMMM yyyy' }}
+                    </span>
+                    }
+                  </div>
 
                 <span class="card-cta">Читать</span>
               </div>

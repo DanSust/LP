@@ -192,43 +192,88 @@ $accent-gold: #ffd700;
   justify-content: center;
 
   @media (max-width: 768px) {
-    display: none;
+    // показываем коллаж под кнопками, но не перехватываем клики по ним
+    flex: none;
+    display: flex;
+    width: 100%;
+    height: 270px;
+    margin-top: 2rem;
+    pointer-events: none;
   }
 }
 
 .floating-card {
   position: absolute;
-  width: 120px;
-  height: 160px;
-  background: rgba(255, 255, 255, 0.15);
+  width: 180px;
+  height: 260px;
+  background-color: rgba(255, 255, 255, 0.15);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
   backdrop-filter: blur(10px);
   border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 20px;
+  overflow: hidden;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 3rem;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
 
   &.card-1 {
     top: 20%;
-    left: 20%;
+    left: 10%;
     animation: float 6s ease-in-out infinite;
     transform: rotate(-15deg);
   }
 
   &.card-2 {
     top: 40%;
-    right: 20%;
+    right: 30%;
     animation: float 6s ease-in-out infinite 0.5s;
     transform: rotate(10deg);
   }
 
   &.card-3 {
-    bottom: 20%;
-    left: 30%;
+    bottom: 40%;
+    left: 40%;
     animation: float 6s ease-in-out infinite 1s;
     transform: rotate(-5deg);
+  }
+
+  @media (max-width: 768px) {
+    // фото и затемнение — только на смартфоне, на десктопе остаются иконки
+    background-image: var(--hero-photo);
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.15);
+      pointer-events: none;
+    }
+
+    .floating-emoji {
+      display: none;
+    }
+
+    width: 130px;
+    height: 180px;
+
+    &.card-1 {
+      top: 0;
+      left: 4%;
+    }
+
+    &.card-2 {
+      top: 6%;
+      right: 4%;
+    }
+
+    &.card-3 {
+      bottom: 0;
+      left: 28%;
+    }
   }
 }
 

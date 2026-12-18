@@ -1,7 +1,8 @@
-import { Component, inject } from "@angular/core";
+import { Component, OnInit, inject } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { Router, RouterModule } from "@angular/router";
 import { AuthService } from "../services/AuthService";
+import { API_BASE_URL } from "../app.config";
 
 @Component({
   selector: "about-app",
@@ -10,11 +11,22 @@ import { AuthService } from "../services/AuthService";
   templateUrl: "./about.component.html",
   styleUrls: ["./about.component.scss"]
 })
-export class AboutComponent {
+export class AboutComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly authService = inject(AuthService);
+  private readonly baseUrl = inject(API_BASE_URL);
 
   readonly currentYear = new Date().getFullYear();
+  photoUrls: string[] = [];
+
+  ngOnInit(): void {
+    // Генерируем массив URL и перемешиваем — тот же пул, что и в BackCollageComponent
+    const urls = Array.from({ length: 12 }, (_, i) =>
+      `${this.baseUrl}/Photos/back/${i + 1}.jpg`
+      //`/Photos/back/${i + 1}.jpg`
+    );
+    this.photoUrls = this.shuffleArray(urls);
+  }
 
   /** На /about кнопки создания анкеты не нужны авторизованным пользователям. */
   get showRegistrationCta(): boolean {
@@ -74,5 +86,15 @@ export class AboutComponent {
     if (element) {
       element.scrollIntoView({ behavior: "smooth", block: "start" });
     }
+  }
+
+  private shuffleArray<T>(array: T[]): T[] {
+    // Fisher-Yates shuffle algorithm — как в BackCollageComponent
+    const shuffled = [...array];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    return shuffled;
   }
 }
