@@ -67,7 +67,7 @@
     <button class="action-btn like-btn" 
             (click)="onLikeClick(); $event.stopPropagation()"
             [disabled]="isAnimating()">
-      <app-icon name="heart_check" style="font-size: 42px;"></app-icon>
+      <app-icon name="favorite_border" style="font-size: 42px;"></app-icon>
       
     </button>
     @if (cameFromSearch() && !isFullscreen()) {
