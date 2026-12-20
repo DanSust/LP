@@ -135,69 +135,21 @@ export class App implements OnInit, OnDestroy {
   private handleVkRedirectIfNeeded(): void {
     const params = new URLSearchParams(window.location.search);
     const code = params.get('code');
-    // device_id в ответе VK ID есть даже когда пустой — он отличает этот callback
-    // от других OAuth-потоков, которые тоже присылают параметр code.
-    if (!code || !params.has('device_id') || this.vkCallbackHandled) {
+    // VK ID возвращает код на зарегистрированный redirect_uri — корень сайта.
+    // Не требуем device_id: в разных версиях SDK он может отсутствовать.
+    if (!code || window.location.pathname !== '/' || this.vkCallbackHandled) {
       return;
     }
 
     this.vkCallbackHandled = true;
     const deviceId = params.get('device_id') || undefined;
+    const state = params.get('state') || undefined;
     // Код одноразовый: убираем его из адреса до обмена, чтобы F5 не повторил запрос.
     history.replaceState({}, document.title, window.location.pathname + window.location.hash);
 
-    this.loadVkSdk()
-      .then(() => {
-        const VKID = (window as any).VKIDSDK;
-        VKID.Config.init({
-          app: 54434160,
-          redirectUrl: window.location.origin,
-          responseMode: VKID.ConfigResponseMode.Callback,
-          source: VKID.ConfigSource.LOWCODE,
-          scope: 'vkid.personal_info email',
-          mode: VKID.ConfigAuthMode.Redirect
-        });
-
-        return VKID.Auth.exchangeCode(code, deviceId).then(async (tokens: any) => {
-          const data = { ...tokens };
-          try {
-            const userInfo = await VKID.Auth.userInfo(tokens.access_token);
-            data.firstName = userInfo.first_name || userInfo.user?.first_name;
-            data.lastName = userInfo.last_name || userInfo.user?.last_name;
-            data.avatarUrl = userInfo.avatar || userInfo.user?.avatar;
-          } catch (userError) {
-            console.warn('Failed to get user info via Auth.userInfo:', userError);
-          }
-          return data;
-        });
-      })
-      .then((data) => this.authService.completeVkLogin(data))
-      .catch((error) => console.error('VK redirect auth error:', error));
-  }
-
-  private loadVkSdk(): Promise<void> {
-    if ((window as any).VKIDSDK) {
-      return Promise.resolve();
-    }
-
-    const scriptId = 'vk-sdk-script';
-    const existing = document.getElementById(scriptId) as HTMLScriptElement | null;
-    if (existing) {
-      return new Promise((resolve, reject) => {
-        existing.addEventListener('load', () => resolve(), { once: true });
-        existing.addEventListener('error', () => reject(new Error('VK SDK load failed')), { once: true });
-      });
-    }
-
-    return new Promise((resolve, reject) => {
-      const script = document.createElement('script');
-      script.id = scriptId;
-      script.src = 'assets/vk-sdk/index.js';
-      script.async = true;
-      script.onload = () => resolve();
-      script.onerror = () => reject(new Error('VK SDK load failed'));
-      document.head.appendChild(script);
-    });
+    // Не вызываем VKID.Auth.exchangeCode в браузере: id.vk.ru не отдаёт CORS-заголовки
+    // для сторонних сайтов, поэтому запрос блокируется. Обмен делает бэкенд.
+    this.authService.exchangeVkCode(code, deviceId, undefined, state);
   }
 
   logout(): void {

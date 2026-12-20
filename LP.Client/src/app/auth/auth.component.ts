@@ -209,60 +209,20 @@ export class AuthComponent implements AfterViewInit, OnInit, OnDestroy {
           console.error('VK ID Error:', error);
         })
         .on(VKID.OAuthListInternalEvents.LOGIN_SUCCESS, (payload: any) => {
-          const code = payload.code;
-          const deviceId = payload.device_id;
-
           console.log('OAuthListInternalEvents.LOGIN_SUCCESS - ', payload);
-
-          VKID.Auth.exchangeCode(code, deviceId)
-            .then(async (data: any) => {
-              console.log('VK tokens received:', data);
-
-              let extendedData = { ...data };
-
-              try {
-                // Пробуем получить данные пользователя через более стабильный метод
-                // В SDK 2.x данные часто можно забрать через Auth.userInfo(accessToken)
-                const userInfo = await VKID.Auth.userInfo(data.access_token);
-                console.log('User info from Auth:', userInfo);
-
-                extendedData.firstName = userInfo.first_name || userInfo.user?.first_name;
-                extendedData.lastName = userInfo.last_name || userInfo.user?.last_name;
-                extendedData.avatarUrl = userInfo.avatar || userInfo.user?.avatar;
-              } catch (userError) {
-                console.warn('Failed to get user info via Auth.userInfo:', userError);
-              }
-
-              this.handleVKLogin(extendedData);
-            })
-            .catch((error: any) => console.error('VK exchange error:', error));
+          // Обмен кода и user_info выполняет бэкенд: прямой запрос из браузера
+          // к id.vk.ru блокируется CORS.
+          this.authService.exchangeVkCode(
+            payload.code,
+            payload.device_id,
+            () => { this.isLoading = false; }
+          );
         });
 
       console.log('VK ID widget rendered');
     } catch (e) {
       console.error('VK init error:', e);
     }
-  }
-
-  private handleVKLogin(data: any) {
-    // Обработка успешного входа через VK
-    console.log('Handle VK login:', data);
-    this.authService.completeVkLogin(data, () => {
-      this.isLoading = false;
-    });
-
-    //this.authService.socialLogin('vk', data).subscribe;
-
-    //this.authService.socialLogin('vk', data).subscribe({
-    //  next: (res) => {
-    //    this.isLoading = false;
-    //    this.router.navigate(['/profile']);
-    //  },
-    //  error: (err) => {
-    //    this.isLoading = false;
-    //    console.error(err);
-    //  }
-    //});
   }
 
   switchTab(tab: 'login' | 'register' | 'forgot'): void {

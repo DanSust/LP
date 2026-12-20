@@ -164,17 +164,51 @@ export class AuthService {
 
   completeVkLogin(vkData: any, onFinished?: () => void): void {
     this.verifyVkToken(vkData).subscribe({
-      next: (res) => {
-        onFinished?.();
-        localStorage.setItem('auth_token', res.token);
-        localStorage.setItem('userId', res.user_id);
-        window.location.href = '/profile';
-      },
+      next: (res) => this.finishVkLogin(res, onFinished),
       error: (err) => {
         onFinished?.();
         console.error('Ошибка верификации VK:', err);
       }
     });
+  }
+
+  /**
+   * Обмен кода VK ID делается на бэкенде: id.vk.ru не разрешает CORS
+   * для сторонних сайтов, поэтому VKID.Auth.exchangeCode в браузере падает.
+   */
+  exchangeVkCode(
+    code: string,
+    deviceId: string | null | undefined,
+    onFinished?: () => void,
+    stateFromUrl?: string | null
+  ): void {
+    const payload = {
+      code,
+      device_id: deviceId ?? '',
+      code_verifier: this.readVkCookie('codeVerifier') ?? '',
+      state: this.readVkCookie('state') ?? stateFromUrl ?? '',
+      redirect_uri: window.location.origin
+    };
+
+    this.http.post(`${this.baseUrl}/oauth/vk/exchange-code`, payload).subscribe({
+      next: (res) => this.finishVkLogin(res, onFinished),
+      error: (err) => {
+        onFinished?.();
+        console.error('Ошибка обмена кода VK:', err);
+      }
+    });
+  }
+
+  private finishVkLogin(res: any, onFinished?: () => void): void {
+    onFinished?.();
+    localStorage.setItem('auth_token', res.token);
+    localStorage.setItem('userId', res.user_id);
+    window.location.href = '/profile';
+  }
+
+  private readVkCookie(name: string): string | null {
+    const match = document.cookie.match(new RegExp(`(?:^|; )vkid_sdk:${name}=([^;]*)`));
+    return match ? decodeURIComponent(match[1]) : null;
   }
 
   forgotPassword(email: string): Observable<{ success: boolean; message: string }> {

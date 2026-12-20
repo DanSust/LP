@@ -19,6 +19,19 @@ using System.Text.Json.Serialization;
 
 namespace LP.Server.Controllers.OAuth;
 
+public class VkExchangeCodeRequest
+{
+    [JsonPropertyName("code")] public string? Code { get; set; }
+
+    [JsonPropertyName("device_id")] public string? DeviceId { get; set; }
+
+    [JsonPropertyName("code_verifier")] public string? CodeVerifier { get; set; }
+
+    [JsonPropertyName("state")] public string? State { get; set; }
+
+    [JsonPropertyName("redirect_uri")] public string? RedirectUri { get; set; }
+}
+
 public class VkTokenRequest
 {
     [JsonPropertyName("access_token")]
@@ -48,15 +61,18 @@ public class VkTokenRequest
 public class VkOAuthController : BaseOAuthController
 {
     private readonly IHttpClientFactory _httpClientFactory;
+    private readonly IConfiguration _configuration;
     public VkOAuthController(
         IUserStore userStore,
         IAuthService authService,
         ILogger<VkOAuthController> logger,
-        IHttpClientFactory httpClientFactory
+        IHttpClientFactory httpClientFactory,
+        IConfiguration configuration
         )
         : base(userStore, authService, logger)
     {
         _httpClientFactory = httpClientFactory;
+        _configuration = configuration;
     }
 
     [HttpGet("login")]
@@ -204,6 +220,113 @@ public class VkOAuthController : BaseOAuthController
         }
     }
 
+    /// <summary>
+    /// VK ID SDK не может обменять код в браузере: id.vk.ru не отдаёт
+    /// Access-Control-Allow-Origin для сторонних сайтов. Поэтому обмен code -> tokens
+    /// и получение данных пользователя делаем на сервере, без CORS.
+    /// </summary>
+    [HttpPost("exchange-code")]
+    public async Task<IActionResult> ExchangeCode([FromBody] VkExchangeCodeRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(request.Code) || string.IsNullOrWhiteSpace(request.CodeVerifier))
+            return BadRequest("Code or code_verifier is missing");
+
+        var clientId = _configuration["OAuth:VKID:ClientId"] ?? "54434160";
+        var domain = _configuration["OAuth:VKID:Domain"] ?? "id.vk.ru";
+        var redirectUri = !string.IsNullOrWhiteSpace(request.RedirectUri)
+            ? request.RedirectUri
+            : _configuration["OAuth:VKID:RedirectUri"] ?? $"{Request.Scheme}://{Request.Host}/";
+
+        var query = string.Join("&", new[]
+        {
+            ("grant_type", "authorization_code"),
+            ("redirect_uri", redirectUri),
+            ("client_id", clientId),
+            ("code_verifier", request.CodeVerifier),
+            ("device_id", request.DeviceId ?? string.Empty),
+            ("state", request.State ?? string.Empty)
+        }.Select(p => $"{Uri.EscapeDataString(p.Item1)}={Uri.EscapeDataString(p.Item2)}"));
+
+        try
+        {
+            using var client = _httpClientFactory.CreateClient();
+            var tokenResponse = await client.PostAsync(
+                $"https://{domain}/oauth2/auth?{query}",
+                new FormUrlEncodedContent(new[]
+                {
+                    new KeyValuePair<string, string>("code", request.Code)
+                }));
+
+            var tokenBody = await tokenResponse.Content.ReadAsStringAsync();
+            using var tokenDoc = JsonDocument.Parse(tokenBody);
+            var tokenRoot = tokenDoc.RootElement;
+
+            if (tokenRoot.TryGetProperty("error", out var errorProp))
+            {
+                var description = GetJsonString(tokenRoot, "error_description")
+                                  ?? errorProp.GetString()
+                                  ?? "VK ID exchange failed";
+                Logger.LogWarning("VK ID code exchange failed: {Error}", description);
+                return Unauthorized(description);
+            }
+
+            var idToken = GetJsonString(tokenRoot, "id_token");
+            if (string.IsNullOrEmpty(idToken))
+                return Unauthorized("IdToken is missing in VK ID response");
+
+            var responseState = GetJsonString(tokenRoot, "state");
+            if (!string.IsNullOrEmpty(request.State) && !string.IsNullOrEmpty(responseState)
+                && responseState != request.State)
+            {
+                return Unauthorized("State mismatch");
+            }
+
+            string? firstName = null;
+            string? lastName = null;
+            string? avatarUrl = null;
+            string? email = null;
+
+            var accessToken = GetJsonString(tokenRoot, "access_token");
+            if (!string.IsNullOrEmpty(accessToken))
+            {
+                try
+                {
+                    var userInfoUrl = $"https://{domain}/oauth2/user_info?client_id={Uri.EscapeDataString(clientId)}";
+                    var userInfoResponse = await client.PostAsync(
+                        userInfoUrl,
+                        new FormUrlEncodedContent(new[]
+                        {
+                            new KeyValuePair<string, string>("access_token", accessToken)
+                        }));
+                    var userInfoBody = await userInfoResponse.Content.ReadAsStringAsync();
+                    using var userInfoDoc = JsonDocument.Parse(userInfoBody);
+                    firstName = GetJsonString(userInfoDoc.RootElement, "first_name");
+                    lastName = GetJsonString(userInfoDoc.RootElement, "last_name");
+                    avatarUrl = GetJsonString(userInfoDoc.RootElement, "avatar")
+                                ?? GetJsonString(userInfoDoc.RootElement, "photo_100");
+                    email = GetJsonString(userInfoDoc.RootElement, "email");
+                }
+                catch (Exception ex)
+                {
+                    // Профиль не критичен для входа — пользователь создаётся с данными из id_token.
+                    Logger.LogWarning(ex, "Failed to load VK ID user info");
+                }
+            }
+
+            return await CompleteVkLoginAsync(idToken, firstName, lastName, avatarUrl, email);
+        }
+        catch (JsonException ex)
+        {
+            Logger.LogError(ex, "Invalid VK ID code exchange response");
+            return StatusCode(502, "Invalid response from VK ID");
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "VK ID code exchange error");
+            return StatusCode(500, "VK ID authorization failed");
+        }
+    }
+
     [HttpPost("verify-token-fast")]
     public async Task<IActionResult> VerifyTokenFast([FromBody] VkTokenRequest request)
     {
@@ -212,78 +335,91 @@ public class VkOAuthController : BaseOAuthController
 
         try
         {
-            // 1. Декодируем ID (sub) из токена вручную (как ты уже делал)
-            var parts = request.IdToken.Split('.');
-            if (parts.Length < 2) return BadRequest("Invalid JWT format");
-
-            var payloadBase64 = parts[1].Replace('-', '+').Replace('_', '/');
-            switch (payloadBase64.Length % 4)
-            {
-                case 2: payloadBase64 += "=="; break;
-                case 3: payloadBase64 += "="; break;
-            }
-
-            var bytes = Convert.FromBase64String(payloadBase64);
-            var json = Encoding.UTF8.GetString(bytes);
-            using var doc = JsonDocument.Parse(json);
-            var root = doc.RootElement;
-
-            // Извлекаем 'sub' (это наш надежный идентификатор)
-            if (!root.TryGetProperty("sub", out var subProp))
-                return Unauthorized("User ID (sub) not found in token");
-
-            var vkUserId = subProp.ValueKind == JsonValueKind.Number
-                ? subProp.GetInt64().ToString()
-                : subProp.GetString();
-
-            // 2. ИСПОЛЬЗУЕМ ДАННЫЕ ИЗ REQUEST (которые мы увидели в QuickWatch)
-            // Если данных в request нет, используем значения из токена или дефолты
-            string firstName = !string.IsNullOrEmpty(request.FirstName)
-                ? request.FirstName
-                : (root.TryGetProperty("given_name", out var fn) ? fn.GetString() ?? "VK" : "VK");
-
-            string lastName = !string.IsNullOrEmpty(request.LastName)
-                ? request.LastName
-                : (root.TryGetProperty("family_name", out var ln) ? ln.GetString() ?? "" : "");
-
-            string? avatarUrl = !string.IsNullOrEmpty(request.AvatarUrl)
-                ? request.AvatarUrl
-                : (root.TryGetProperty("picture", out var pic) ? pic.GetString() : null);
-
-            // Email в VK ID обычно приходит отдельным полем в request или в userInfo
-            string? email = request.Email;
-            if (string.IsNullOrEmpty(email) && root.TryGetProperty("email", out var em))
-                email = em.GetString();
-
-            var userClaims = new UserClaims(
-                ProviderId: vkUserId!,
-                Email: email,
-                Username: $"id{vkUserId}",
-                FirstName: firstName,
-                LastName: lastName,
-                FullName: $"{firstName} {lastName}".Trim(),
-                AvatarUrl: avatarUrl
-            );
-
-            // 3. Сохраняем и авторизуем
-            var user = await UserStore.GetOrCreateAsync(userClaims, "vk");
-            var systemToken = AuthService.GenerateToken(user);
-
-            await SignInAsync(user);
-
-            return Ok(new
-            {
-                user_id = user.Id,
-                Success = true,
-                Token = systemToken.Token,
-                User = user
-            });
+            return await CompleteVkLoginAsync(
+                request.IdToken,
+                request.FirstName,
+                request.LastName,
+                request.AvatarUrl,
+                request.Email);
         }
         catch (Exception ex)
         {
             Logger.LogError(ex, "Manual VK JWT Parsing Error");
             return StatusCode(500, "Ошибка разбора: " + ex.Message);
         }
+    }
+
+    private static string? GetJsonString(JsonElement element, string propertyName)
+        => element.TryGetProperty(propertyName, out var property) && property.ValueKind == JsonValueKind.String
+            ? property.GetString()
+            : null;
+
+    private async Task<IActionResult> CompleteVkLoginAsync(
+        string idToken,
+        string? firstName,
+        string? lastName,
+        string? avatarUrl,
+        string? email)
+    {
+        // Декодируем sub из id_token. Подпись здесь не проверяется: токен получен
+        // напрямую от VK ID сервер-в-сервер в ExchangeCode или через проверенный SDK.
+        var parts = idToken.Split('.');
+        if (parts.Length < 2) return BadRequest("Invalid JWT format");
+
+        var payloadBase64 = parts[1].Replace('-', '+').Replace('_', '/');
+        switch (payloadBase64.Length % 4)
+        {
+            case 2: payloadBase64 += "=="; break;
+            case 3: payloadBase64 += "="; break;
+        }
+
+        var bytes = Convert.FromBase64String(payloadBase64);
+        var json = Encoding.UTF8.GetString(bytes);
+        using var doc = JsonDocument.Parse(json);
+        var root = doc.RootElement;
+
+        if (!root.TryGetProperty("sub", out var subProp))
+            return Unauthorized("User ID (sub) not found in token");
+
+        var vkUserId = subProp.ValueKind == JsonValueKind.Number
+            ? subProp.GetInt64().ToString()
+            : subProp.GetString();
+
+        firstName = !string.IsNullOrEmpty(firstName)
+            ? firstName
+            : GetJsonString(root, "given_name") ?? "VK";
+        lastName = !string.IsNullOrEmpty(lastName)
+            ? lastName
+            : GetJsonString(root, "family_name") ?? "";
+        avatarUrl = !string.IsNullOrEmpty(avatarUrl)
+            ? avatarUrl
+            : GetJsonString(root, "picture");
+        email = !string.IsNullOrEmpty(email)
+            ? email
+            : GetJsonString(root, "email");
+
+        var userClaims = new UserClaims(
+            ProviderId: vkUserId!,
+            Email: email,
+            Username: $"id{vkUserId}",
+            FirstName: firstName!,
+            LastName: lastName!,
+            FullName: $"{firstName} {lastName}".Trim(),
+            AvatarUrl: avatarUrl
+        );
+
+        var user = await UserStore.GetOrCreateAsync(userClaims, "vk");
+        var systemToken = AuthService.GenerateToken(user);
+
+        await SignInAsync(user);
+
+        return Ok(new
+        {
+            user_id = user.Id,
+            Success = true,
+            Token = systemToken.Token,
+            User = user
+        });
     }
 
     // Вспомогательные классы для парсинга ответа VK
