@@ -187,10 +187,13 @@ export class AuthComponent implements AfterViewInit, OnInit, OnDestroy {
     try {
       VKID.Config.init({
         app: 54434160,
+        // В кабинете VK ID зарегистрирован корень сайта. После редиректа
+        // код разбирается в AppComponent (redirect mode без popup).
         redirectUrl: window.location.origin,
         responseMode: VKID.ConfigResponseMode.Callback,
         source: VKID.ConfigSource.LOWCODE,
         scope: 'vkid.personal_info email', // <--- Обязательно добавь это!
+        mode: VKID.ConfigAuthMode.Redirect,
       });
 
       const oAuth = new VKID.OAuthList();
@@ -244,20 +247,8 @@ export class AuthComponent implements AfterViewInit, OnInit, OnDestroy {
   private handleVKLogin(data: any) {
     // Обработка успешного входа через VK
     console.log('Handle VK login:', data);
-
-    // Отправляем полученный id_token или access_token на бэкенд
-    this.authService.verifyVkToken(data).subscribe({
-      next: (res) => {
-        this.isLoading = false;
-        localStorage.setItem('auth_token', res.token);
-        localStorage.setItem('userId', res.user_id);
-        //this.router.navigate(['/profile']);
-        window.location.href = '/profile';
-      },
-      error: (err) => {
-        this.isLoading = false;
-        console.error('Ошибка верификации VK:', err);
-      }
+    this.authService.completeVkLogin(data, () => {
+      this.isLoading = false;
     });
 
     //this.authService.socialLogin('vk', data).subscribe;

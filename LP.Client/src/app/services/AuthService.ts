@@ -162,6 +162,21 @@ export class AuthService {
     return this.http.post(`${this.baseUrl}/oauth/vk/verify-token-fast`, vkData);
   }
 
+  completeVkLogin(vkData: any, onFinished?: () => void): void {
+    this.verifyVkToken(vkData).subscribe({
+      next: (res) => {
+        onFinished?.();
+        localStorage.setItem('auth_token', res.token);
+        localStorage.setItem('userId', res.user_id);
+        window.location.href = '/profile';
+      },
+      error: (err) => {
+        onFinished?.();
+        console.error('Ошибка верификации VK:', err);
+      }
+    });
+  }
+
   forgotPassword(email: string): Observable<{ success: boolean; message: string }> {
     return this.http.post<{ success: boolean; message: string }>(
       this.baseUrl + '/auth/forgot-password',
