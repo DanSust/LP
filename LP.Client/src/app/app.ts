@@ -144,6 +144,13 @@ export class App implements OnInit, OnDestroy {
     this.vkCallbackHandled = true;
     const deviceId = params.get('device_id') || undefined;
     const state = params.get('state') || undefined;
+    console.info('[VKID-DIAG] redirect callback', {
+      path: window.location.pathname,
+      codeLen: code.length,
+      hasDeviceId: !!deviceId,
+      stateLen: state?.length ?? 0,
+      allParams: Array.from(params.keys())
+    });
     // Код одноразовый: убираем его из адреса до обмена, чтобы F5 не повторил запрос.
     history.replaceState({}, document.title, window.location.pathname + window.location.hash);
 

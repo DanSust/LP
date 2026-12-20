@@ -51,12 +51,16 @@ class Program
         else
             builder.WebHost.UseUrls("http://0.0.0.0:7010");
         // Logging
-        //var loggerFactory = LoggerFactory.Create(b => b.AddConsole());
-        //builder.Services.AddSingleton(loggerFactory);
+        // Ранее были очищены все провайдеры и не добавлены обратно —
+        // из-за этого ILogger-сообщения (включая VKID-DIAG) никуда не попадали.
         builder.Logging.ClearProviders();
-        //builder.Logging.AddConsole();
-        //builder.Logging.AddDebug();
-        builder.Logging.SetMinimumLevel(LogLevel.Warning);
+        builder.Logging.AddSimpleConsole(options =>
+        {
+            options.SingleLine = true;
+            options.IncludeScopes = true;
+            options.TimestampFormat = "yyyy-MM-dd HH:mm:ss ";
+        });
+        builder.Logging.SetMinimumLevel(LogLevel.Information);
 
         // Add services to the container.        
         builder.Services.AddSingleton<IConnectionMultiplexer>(sp =>

@@ -22,6 +22,10 @@ public sealed class UserStore : IUserStore
     {
         var email = string.IsNullOrWhiteSpace(claims.Email) ? null : claims.Email.Trim();
 
+        _logger.LogWarning(
+            "[OAUTH-DIAG] GetOrCreate start: provider={Provider}, providerIdLen={ProviderIdLen}, hasEmail={HasEmail}, emailLen={EmailLen}, username={Username}",
+            provider, claims.ProviderId?.Length ?? 0, email is not null, email?.Length ?? 0, claims.Username);
+
         // 1. Ищем по Provider + ProviderId
         var user = await _db.Users
             .IgnoreQueryFilters()
@@ -30,6 +34,7 @@ public sealed class UserStore : IUserStore
 
         if (user is not null)
         {
+            _logger.LogWarning("[OAUTH-DIAG] branch=existing-by-provider userId={UserId}", user.Id);
             _logger.LogInformation("Existing user found: {UserId} via {Provider}",
                 user.Id, provider);
 
@@ -44,6 +49,7 @@ public sealed class UserStore : IUserStore
 
             await EnsureSocialEmailConfirmedAsync(user.Id);
             await _db.SaveChangesAsync();
+            _logger.LogWarning("[OAUTH-DIAG] saved existing user userId={UserId}", user.Id);
             return user;
         }
 
@@ -55,6 +61,7 @@ public sealed class UserStore : IUserStore
 
             if (existingByEmail is not null)
             {
+                _logger.LogWarning("[OAUTH-DIAG] branch=link-by-email userId={UserId}", existingByEmail.Id);
                 _logger.LogInformation("Linking {Provider} to existing user {UserId}",
                     provider, existingByEmail.Id);
 
@@ -64,12 +71,15 @@ public sealed class UserStore : IUserStore
 
                 await EnsureSocialEmailConfirmedAsync(existingByEmail.Id);
                 await _db.SaveChangesAsync();
+                _logger.LogWarning("[OAUTH-DIAG] saved linked user userId={UserId}", existingByEmail.Id);
                 return existingByEmail;
             }
         }
 
         // 3. Создаем нового пользователя
+        _logger.LogWarning("[OAUTH-DIAG] branch=new-user");
         var username = await GenerateUsernameAsync(claims, provider);
+        _logger.LogWarning("[OAUTH-DIAG] generated username={Username}", username);
         var caption = !string.IsNullOrEmpty(claims.FullName)
             ? claims.FullName
             : $"{claims.FirstName} {claims.LastName}".Trim();
@@ -99,6 +109,7 @@ public sealed class UserStore : IUserStore
         await EnsureSocialEmailConfirmedAsync(user.Id);
         await _db.SaveChangesAsync();
 
+        _logger.LogWarning("[OAUTH-DIAG] saved new user userId={UserId}", user.Id);
         _logger.LogInformation("Created new user: {UserId} via {Provider}",
             user.Id, provider);
 
@@ -157,6 +168,7 @@ public sealed class UserStore : IUserStore
         var confirmation = await _db.EmailConfirmations
             .FirstOrDefaultAsync(ec => ec.UserId == userId);
 
+        _logger.LogWarning("[OAUTH-DIAG] email confirmation userId={UserId}, exists={Exists}", userId, confirmation is not null);
         if (confirmation is null)
         {
             _db.EmailConfirmations.Add(new EmailConfirmation

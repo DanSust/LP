@@ -55,6 +55,15 @@ public class VkTokenRequest
     public string? State { get; set; } // Если имя совпадает, атрибут не обязателен
 }
 
+public sealed class VkLoginResponse
+{
+    [JsonPropertyName("user_id")] public Guid UserId { get; init; }
+    public bool Success { get; init; }
+    public string? Token { get; init; }
+    public string? Username { get; init; }
+    public string? Caption { get; init; }
+}
+
 [ApiController]
 [Route("oauth/vk")]
 [AllowAnonymous]
@@ -205,12 +214,15 @@ public class VkOAuthController : BaseOAuthController
                     Expires = DateTimeOffset.UtcNow.AddMinutes(20) // Expiration
                 });
 
-            return Ok(new
+            // Не возвращаем сущность User целиком: у неё есть циклические ссылки
+            // (User.EmailConfirmation.User...), из-за чего serializing падал с 500.
+            return Ok(new VkLoginResponse
             {
-                user_id = user.Id,
+                UserId = user.Id,
                 Success = true,
                 Token = accessToken.Token,
-                User = user
+                Username = user.Username,
+                Caption = user.Caption
             });
         }
         catch (Exception ex)
@@ -229,13 +241,28 @@ public class VkOAuthController : BaseOAuthController
     public async Task<IActionResult> ExchangeCode([FromBody] VkExchangeCodeRequest request)
     {
         if (string.IsNullOrWhiteSpace(request.Code) || string.IsNullOrWhiteSpace(request.CodeVerifier))
+        {
+            Logger.LogWarning(
+                "[VKID-DIAG] exchange rejected: codeLen={CodeLen}, verifierLen={VerifierLen}, stateLen={StateLen}, deviceId={HasDeviceId}",
+                request.Code?.Length ?? 0,
+                request.CodeVerifier?.Length ?? 0,
+                request.State?.Length ?? 0,
+                !string.IsNullOrEmpty(request.DeviceId));
             return BadRequest("Code or code_verifier is missing");
+        }
 
+        var sw = System.Diagnostics.Stopwatch.StartNew();
         var clientId = _configuration["OAuth:VKID:ClientId"] ?? "54434160";
         var domain = _configuration["OAuth:VKID:Domain"] ?? "id.vk.ru";
         var redirectUri = !string.IsNullOrWhiteSpace(request.RedirectUri)
             ? request.RedirectUri
             : _configuration["OAuth:VKID:RedirectUri"] ?? $"{Request.Scheme}://{Request.Host}/";
+
+        Logger.LogWarning(
+            "[VKID-DIAG] exchange start: clientId={ClientId}, domain={Domain}, redirectUri={RedirectUri}, codeLen={CodeLen}, verifierLen={VerifierLen}, stateLen={StateLen}, deviceId={HasDeviceId}, clientRedirect={ClientRedirect}",
+            clientId, domain, redirectUri, request.Code.Length, request.CodeVerifier.Length,
+            request.State?.Length ?? 0, !string.IsNullOrEmpty(request.DeviceId),
+            !string.IsNullOrWhiteSpace(request.RedirectUri));
 
         var query = string.Join("&", new[]
         {
@@ -259,30 +286,45 @@ public class VkOAuthController : BaseOAuthController
                 }));
 
             var tokenBody = await tokenResponse.Content.ReadAsStringAsync();
+            Logger.LogWarning(
+                "[VKID-DIAG] token response: status={Status}, elapsedMs={Ms}, bodyLen={BodyLen}",
+                (int)tokenResponse.StatusCode, sw.ElapsedMilliseconds, tokenBody.Length);
+
             if (!tokenResponse.IsSuccessStatusCode)
             {
-                Logger.LogWarning("VK ID token HTTP {Status}: {Body}", (int)tokenResponse.StatusCode, tokenBody);
+                Logger.LogWarning("[VKID-DIAG] token body: {Body}", tokenBody[..Math.Min(500, tokenBody.Length)]);
                 return StatusCode(502, $"VK ID token HTTP {(int)tokenResponse.StatusCode}: {tokenBody[..Math.Min(200, tokenBody.Length)]}");
             }
             using var tokenDoc = JsonDocument.Parse(tokenBody);
             var tokenRoot = tokenDoc.RootElement;
+            Logger.LogWarning("[VKID-DIAG] token keys: {Keys}, rootKind={RootKind}", JsonKeys(tokenRoot), tokenRoot.ValueKind);
 
             if (tokenRoot.TryGetProperty("error", out var errorProp))
             {
                 var description = GetJsonString(tokenRoot, "error_description")
                                   ?? errorProp.GetString()
                                   ?? "VK ID exchange failed";
-                Logger.LogWarning("VK ID code exchange failed: {Error}", description);
+                Logger.LogWarning("[VKID-DIAG] exchange error from VK: {Error}", description);
                 return Unauthorized(description);
             }
 
             var idToken = GetJsonString(tokenRoot, "id_token");
+            Logger.LogWarning(
+                "[VKID-DIAG] id_token: present={Present}, len={Len}, accessToken={HasAccess}, refreshToken={HasRefresh}, expiresIn={HasExpires}",
+                !string.IsNullOrEmpty(idToken), idToken?.Length ?? 0,
+                !string.IsNullOrEmpty(GetJsonString(tokenRoot, "access_token")),
+                !string.IsNullOrEmpty(GetJsonString(tokenRoot, "refresh_token")),
+                tokenRoot.TryGetProperty("expires_in", out _));
             if (string.IsNullOrEmpty(idToken))
-                return Unauthorized($"IdToken is missing in VK ID response. Keys: {string.Join(", ", tokenRoot.EnumerateObject().Select(p => p.Name))}");
+                return Unauthorized($"IdToken is missing in VK ID response. Keys: {JsonKeys(tokenRoot)}");
 
             var responseState = GetJsonString(tokenRoot, "state");
-            if (!string.IsNullOrEmpty(request.State) && !string.IsNullOrEmpty(responseState)
-                && responseState != request.State)
+            var stateMatches = string.IsNullOrEmpty(request.State) || string.IsNullOrEmpty(responseState)
+                               || responseState == request.State;
+            Logger.LogWarning(
+                "[VKID-DIAG] state: requestLen={RequestLen}, responseLen={ResponseLen}, matches={Matches}",
+                request.State?.Length ?? 0, responseState?.Length ?? 0, stateMatches);
+            if (!stateMatches)
             {
                 return Unauthorized("State mismatch");
             }
@@ -306,12 +348,20 @@ public class VkOAuthController : BaseOAuthController
                             new KeyValuePair<string, string>("access_token", accessToken)
                         }));
                     var userInfoBody = await userInfoResponse.Content.ReadAsStringAsync();
+                    Logger.LogWarning(
+                        "[VKID-DIAG] user_info: status={Status}, elapsedMs={Ms}, bodyLen={BodyLen}",
+                        (int)userInfoResponse.StatusCode, sw.ElapsedMilliseconds, userInfoBody.Length);
                     using var userInfoDoc = JsonDocument.Parse(userInfoBody);
                     firstName = GetJsonString(userInfoDoc.RootElement, "first_name");
                     lastName = GetJsonString(userInfoDoc.RootElement, "last_name");
                     avatarUrl = GetJsonString(userInfoDoc.RootElement, "avatar")
                                 ?? GetJsonString(userInfoDoc.RootElement, "photo_100");
                     email = GetJsonString(userInfoDoc.RootElement, "email");
+                    Logger.LogWarning(
+                        "[VKID-DIAG] user_info parsed: keys={Keys}, firstName={HasFirst}, lastName={HasLast}, avatar={HasAvatar}, email={HasEmail}, emailLen={EmailLen}",
+                        JsonKeys(userInfoDoc.RootElement),
+                        !string.IsNullOrEmpty(firstName), !string.IsNullOrEmpty(lastName),
+                        !string.IsNullOrEmpty(avatarUrl), !string.IsNullOrEmpty(email), email?.Length ?? 0);
                 }
                 catch (Exception ex)
                 {
@@ -363,6 +413,11 @@ public class VkOAuthController : BaseOAuthController
             ? property.GetString()
             : null;
 
+    private static string JsonKeys(JsonElement element)
+        => element.ValueKind == JsonValueKind.Object
+            ? string.Join(", ", element.EnumerateObject().Select(p => p.Name))
+            : $"<{element.ValueKind}>";
+
     private async Task<IActionResult> CompleteVkLoginAsync(
         string idToken,
         string? firstName,
@@ -370,6 +425,11 @@ public class VkOAuthController : BaseOAuthController
         string? avatarUrl,
         string? email)
     {
+        Logger.LogWarning(
+            "[VKID-DIAG] complete login: idTokenLen={Len}, firstName={HasFirst}, lastName={HasLast}, avatar={HasAvatar}, email={HasEmail}",
+            idToken.Length, !string.IsNullOrEmpty(firstName), !string.IsNullOrEmpty(lastName),
+            !string.IsNullOrEmpty(avatarUrl), !string.IsNullOrEmpty(email));
+
         // Декодируем sub из id_token. Подпись здесь не проверяется: токен получен
         // напрямую от VK ID сервер-в-сервер в ExchangeCode или через проверенный SDK.
         var parts = idToken.Split('.');
@@ -387,12 +447,16 @@ public class VkOAuthController : BaseOAuthController
         using var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
 
+        Logger.LogWarning("[VKID-DIAG] id_token payload keys: {Keys}, jwtParts={Parts}", JsonKeys(root), parts.Length);
         if (!root.TryGetProperty("sub", out var subProp))
             return Unauthorized("User ID (sub) not found in token");
 
         var vkUserId = subProp.ValueKind == JsonValueKind.Number
             ? subProp.GetInt64().ToString()
             : subProp.GetString();
+        Logger.LogWarning(
+            "[VKID-DIAG] sub: kind={Kind}, len={Len}, username={Username}",
+            subProp.ValueKind, vkUserId?.Length ?? 0, $"id{vkUserId}");
 
         firstName = !string.IsNullOrEmpty(firstName)
             ? firstName
@@ -417,14 +481,22 @@ public class VkOAuthController : BaseOAuthController
             AvatarUrl: avatarUrl
         );
 
+        Logger.LogWarning(
+            "[VKID-DIAG] claims: providerIdLen={ProviderIdLen}, username={Username}, hasEmail={HasEmail}, fullNameLen={FullNameLen}",
+            userClaims.ProviderId?.Length ?? 0, userClaims.Username,
+            !string.IsNullOrEmpty(userClaims.Email), userClaims.FullName?.Length ?? 0);
+
         User user;
         try
         {
             user = await UserStore.GetOrCreateAsync(userClaims, "vk");
+            Logger.LogWarning(
+                "[VKID-DIAG] user store ok: userId={UserId}, provider={Provider}",
+                user.Id, user.Provider);
         }
         catch (Exception ex)
         {
-            Logger.LogError(ex, "VK ID user store error");
+            Logger.LogError(ex, "[VKID-DIAG] user store error");
             throw new InvalidOperationException($"user store: {ex.Message}", ex);
         }
 
@@ -432,29 +504,35 @@ public class VkOAuthController : BaseOAuthController
         try
         {
             systemToken = AuthService.GenerateToken(user);
+            Logger.LogWarning("[VKID-DIAG] app token generated: tokenLen={Len}", systemToken.Token?.Length ?? 0);
         }
         catch (Exception ex)
         {
-            Logger.LogError(ex, "VK ID token generation error");
+            Logger.LogError(ex, "[VKID-DIAG] token generation error");
             throw new InvalidOperationException($"token: {ex.Message}", ex);
         }
 
         try
         {
             await SignInAsync(user);
+            Logger.LogWarning("[VKID-DIAG] cookie sign-in ok");
         }
         catch (Exception ex)
         {
-            Logger.LogError(ex, "VK ID cookie sign-in error");
+            Logger.LogError(ex, "[VKID-DIAG] cookie sign-in error");
             throw new InvalidOperationException($"sign-in: {ex.Message}", ex);
         }
 
-        return Ok(new
+        Logger.LogWarning("[VKID-DIAG] login complete: userId={UserId}", user.Id);
+        // Возвращаем только плоские поля: сериализация User целиком упирается
+        // в цикл User -> EmailConfirmation -> User и даёт 500 после успешного входа.
+        return Ok(new VkLoginResponse
         {
-            user_id = user.Id,
+            UserId = user.Id,
             Success = true,
             Token = systemToken.Token,
-            User = user
+            Username = user.Username,
+            Caption = user.Caption
         });
     }
 

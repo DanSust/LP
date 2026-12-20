@@ -182,24 +182,44 @@ export class AuthService {
     onFinished?: () => void,
     stateFromUrl?: string | null
   ): void {
+    const codeVerifier = this.readVkCookie('codeVerifier') ?? '';
+    const state = this.readVkCookie('state') ?? stateFromUrl ?? '';
     const payload = {
       code,
       device_id: deviceId ?? '',
-      code_verifier: this.readVkCookie('codeVerifier') ?? '',
-      state: this.readVkCookie('state') ?? stateFromUrl ?? '',
+      code_verifier: codeVerifier,
+      state,
       redirect_uri: window.location.origin
     };
+
+    console.info('[VKID-DIAG] exchange request', {
+      url: `${this.baseUrl}/oauth/vk/exchange-code`,
+      codeLen: code?.length ?? 0,
+      deviceId: !!deviceId,
+      verifierLen: codeVerifier.length,
+      stateLen: state.length,
+      stateFromUrl: !!stateFromUrl,
+      redirectUri: payload.redirect_uri
+    });
 
     this.http.post(`${this.baseUrl}/oauth/vk/exchange-code`, payload).subscribe({
       next: (res) => this.finishVkLogin(res, onFinished),
       error: (err) => {
         onFinished?.();
-        console.error('Ошибка обмена кода VK:', err);
+        console.error('[VKID-DIAG] exchange failed', {
+          status: err?.status,
+          statusText: err?.statusText,
+          body: typeof err?.error === 'string' ? err.error.slice(0, 1000) : err?.error
+        });
       }
     });
   }
 
   private finishVkLogin(res: any, onFinished?: () => void): void {
+    console.info('[VKID-DIAG] login success', {
+      userId: res?.user_id,
+      tokenLen: res?.token?.length ?? 0
+    });
     onFinished?.();
     localStorage.setItem('auth_token', res.token);
     localStorage.setItem('userId', res.user_id);

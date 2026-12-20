@@ -42,6 +42,10 @@ public abstract class BaseOAuthController : ControllerBase
         var identity = new ClaimsIdentity(claims, CookieAuthenticationDefaults.AuthenticationScheme);
         var principal = new ClaimsPrincipal(identity);
 
+        Logger.LogWarning(
+            "[OAUTH-DIAG] SignInAsync: userId={UserId}, claims={Claims}, scheme={Scheme}",
+            user.Id, claims.Count, CookieAuthenticationDefaults.AuthenticationScheme);
+
         await HttpContext.SignInAsync(
             CookieAuthenticationDefaults.AuthenticationScheme,
             principal,

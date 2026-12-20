@@ -185,6 +185,13 @@ export class AuthComponent implements AfterViewInit, OnInit, OnDestroy {
     const VKID = window.VKIDSDK;
 
     try {
+      console.info('[VKID-DIAG] Config.init', {
+        app: 54434160,
+        redirectUrl: window.location.origin,
+        mode: 'redirect',
+        responseMode: 'callback',
+        scope: 'vkid.personal_info email'
+      });
       VKID.Config.init({
         app: 54434160,
         // В кабинете VK ID зарегистрирован корень сайта. После редиректа
@@ -209,7 +216,12 @@ export class AuthComponent implements AfterViewInit, OnInit, OnDestroy {
           console.error('VK ID Error:', error);
         })
         .on(VKID.OAuthListInternalEvents.LOGIN_SUCCESS, (payload: any) => {
-          console.log('OAuthListInternalEvents.LOGIN_SUCCESS - ', payload);
+          console.info('[VKID-DIAG] LOGIN_SUCCESS', {
+            keys: Object.keys(payload ?? {}),
+            codeLen: payload?.code?.length ?? 0,
+            hasDeviceId: !!payload?.device_id,
+            stateLen: payload?.state?.length ?? 0
+          });
           // Обмен кода и user_info выполняет бэкенд: прямой запрос из браузера
           // к id.vk.ru блокируется CORS.
           this.authService.exchangeVkCode(
