@@ -247,6 +247,7 @@ public class VkOAuthController : BaseOAuthController
             ("state", request.State ?? string.Empty)
         }.Select(p => $"{Uri.EscapeDataString(p.Item1)}={Uri.EscapeDataString(p.Item2)}"));
 
+        var stage = "exchange";
         try
         {
             using var client = _httpClientFactory.CreateClient();
@@ -258,6 +259,11 @@ public class VkOAuthController : BaseOAuthController
                 }));
 
             var tokenBody = await tokenResponse.Content.ReadAsStringAsync();
+            if (!tokenResponse.IsSuccessStatusCode)
+            {
+                Logger.LogWarning("VK ID token HTTP {Status}: {Body}", (int)tokenResponse.StatusCode, tokenBody);
+                return StatusCode(502, $"VK ID token HTTP {(int)tokenResponse.StatusCode}: {tokenBody[..Math.Min(200, tokenBody.Length)]}");
+            }
             using var tokenDoc = JsonDocument.Parse(tokenBody);
             var tokenRoot = tokenDoc.RootElement;
 
@@ -272,7 +278,7 @@ public class VkOAuthController : BaseOAuthController
 
             var idToken = GetJsonString(tokenRoot, "id_token");
             if (string.IsNullOrEmpty(idToken))
-                return Unauthorized("IdToken is missing in VK ID response");
+                return Unauthorized($"IdToken is missing in VK ID response. Keys: {string.Join(", ", tokenRoot.EnumerateObject().Select(p => p.Name))}");
 
             var responseState = GetJsonString(tokenRoot, "state");
             if (!string.IsNullOrEmpty(request.State) && !string.IsNullOrEmpty(responseState)
@@ -289,6 +295,7 @@ public class VkOAuthController : BaseOAuthController
             var accessToken = GetJsonString(tokenRoot, "access_token");
             if (!string.IsNullOrEmpty(accessToken))
             {
+                stage = "user_info";
                 try
                 {
                     var userInfoUrl = $"https://{domain}/oauth2/user_info?client_id={Uri.EscapeDataString(clientId)}";
@@ -313,17 +320,19 @@ public class VkOAuthController : BaseOAuthController
                 }
             }
 
+            stage = "user_create";
             return await CompleteVkLoginAsync(idToken, firstName, lastName, avatarUrl, email);
         }
         catch (JsonException ex)
         {
-            Logger.LogError(ex, "Invalid VK ID code exchange response");
-            return StatusCode(502, "Invalid response from VK ID");
+            Logger.LogError(ex, "Invalid VK ID code exchange response at {Stage}", stage);
+            return StatusCode(502, $"Invalid response from VK ID at {stage}: {ex.Message}");
         }
         catch (Exception ex)
         {
-            Logger.LogError(ex, "VK ID code exchange error");
-            return StatusCode(500, "VK ID authorization failed");
+            // Временно отдаём причину в ответе, чтобы диагностировать по реальному коду без доступа к логам сервера.
+            Logger.LogError(ex, "VK ID code exchange error at {Stage}", stage);
+            return StatusCode(500, $"VK ID authorization failed at {stage}: {ex.GetType().Name}: {ex.Message}");
         }
     }
 
@@ -408,10 +417,37 @@ public class VkOAuthController : BaseOAuthController
             AvatarUrl: avatarUrl
         );
 
-        var user = await UserStore.GetOrCreateAsync(userClaims, "vk");
-        var systemToken = AuthService.GenerateToken(user);
+        User user;
+        try
+        {
+            user = await UserStore.GetOrCreateAsync(userClaims, "vk");
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "VK ID user store error");
+            throw new InvalidOperationException($"user store: {ex.Message}", ex);
+        }
 
-        await SignInAsync(user);
+        AuthResponse systemToken;
+        try
+        {
+            systemToken = AuthService.GenerateToken(user);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "VK ID token generation error");
+            throw new InvalidOperationException($"token: {ex.Message}", ex);
+        }
+
+        try
+        {
+            await SignInAsync(user);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex, "VK ID cookie sign-in error");
+            throw new InvalidOperationException($"sign-in: {ex.Message}", ex);
+        }
 
         return Ok(new
         {
