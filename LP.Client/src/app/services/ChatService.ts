@@ -424,6 +424,18 @@ export class ChatService {
     }
   }
 
+  public async notifyMeetingRouteProgress(partnerUserId: string): Promise<void> {
+    if (!partnerUserId) return;
+
+    try {
+      await this.connectionManager.ensureConnection();
+      await this.connectionManager.invoke('NotifyMeetingRouteProgress', partnerUserId);
+    } catch (error) {
+      // Компонент повторит запрос при следующем обновлении маршрута.
+      console.warn('Не удалось отправить уведомление о маршруте встречи', error);
+    }
+  }
+
   // ---------------------------------------------------------------------------
   // Действия с чатом
   // ---------------------------------------------------------------------------

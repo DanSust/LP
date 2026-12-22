@@ -9,6 +9,8 @@ using Microsoft.EntityFrameworkCore;
 using StackExchange.Redis;
 using System.Collections.Concurrent;
 using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.RegularExpressions;
 using static Microsoft.EntityFrameworkCore.DbLoggerCategory.Database;
 
@@ -371,6 +373,113 @@ public class ChatHub : Hub
             });
         }
     }
+
+    public async Task NotifyMeetingRouteProgress(Guid partnerUserId)
+    {
+        var currentUserId = GetUserId();
+        if (partnerUserId == Guid.Empty || partnerUserId == currentUserId)
+            return;
+
+        using var scope = _scopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationContext>();
+        var chat = await db.Chats.FirstOrDefaultAsync(c =>
+            (c.Owner == currentUserId && c.UserId == partnerUserId) ||
+            (c.Owner == partnerUserId && c.UserId == currentUserId));
+        if (chat == null)
+            return;
+
+        var pairLeft = string.CompareOrdinal(currentUserId.ToString("N"), partnerUserId.ToString("N")) <= 0
+            ? currentUserId
+            : partnerUserId;
+        var pairRight = pairLeft == currentUserId ? partnerUserId : currentUserId;
+        var requiredSteps = new[] { "topic", "question", "place" };
+
+        var myCompletedSteps = await db.MeetingRouteChoices
+            .Where(choice => choice.PairLeft == pairLeft && choice.PairRight == pairRight && choice.UserId == currentUserId)
+            .Select(choice => choice.Step)
+            .Distinct()
+            .CountAsync(step => requiredSteps.Contains(step));
+        if (myCompletedSteps != requiredSteps.Length)
+            return;
+
+        var partnerCompletedSteps = await db.MeetingRouteChoices
+            .Where(choice => choice.PairLeft == pairLeft && choice.PairRight == pairRight && choice.UserId == partnerUserId)
+            .Select(choice => choice.Step)
+            .Distinct()
+            .CountAsync(step => requiredSteps.Contains(step));
+
+        if (partnerCompletedSteps < requiredSteps.Length)
+        {
+            var userName = await db.Users
+                .Where(user => user.Id == currentUserId)
+                .Select(user => user.Caption)
+                .FirstOrDefaultAsync();
+            var text = $"Карточка «Идеи для встречи» от {userName ?? "Собеседника"} заполнена. Общие идеи откроются, когда будут готовы обе карточки.";
+            await SaveAndBroadcastMeetingRouteNoticeAsync(
+                db,
+                chat.Id,
+                currentUserId,
+                $"meeting-route:filled:{pairLeft:N}:{pairRight:N}:{currentUserId:N}",
+                text);
+            return;
+        }
+
+        await SaveAndBroadcastMeetingRouteNoticeAsync(
+            db,
+            chat.Id,
+            currentUserId,
+            $"meeting-route:ready:{pairLeft:N}:{pairRight:N}",
+            "Обе карточки «Идеи для встречи» заполнены. Общие идеи уже доступны в чате.");
+    }
+
+    private async Task SaveAndBroadcastMeetingRouteNoticeAsync(
+        ApplicationContext db,
+        Guid chatId,
+        Guid userId,
+        string eventKey,
+        string text)
+    {
+        var messageId = new Guid(SHA256.HashData(Encoding.UTF8.GetBytes(eventKey)).AsSpan(0, 16));
+        if (await db.Messages.AnyAsync(message => message.Id == messageId))
+            return;
+
+        var message = new Message
+        {
+            Id = messageId,
+            ChatId = chatId,
+            UserId = userId,
+            Text = text,
+            Time = DateTime.UtcNow,
+            Status = "delivered",
+            MessageType = 4
+        };
+
+        db.Messages.Add(message);
+        try
+        {
+            await db.SaveChangesAsync();
+        }
+        catch (DbUpdateException)
+        {
+            db.Entry(message).State = EntityState.Detached;
+            if (await db.Messages.AnyAsync(existing => existing.Id == messageId))
+                return;
+            throw;
+        }
+
+        await Clients.Group($"chat:{chatId}").SendAsync("ReceiveMessage", new
+        {
+            Id = messageId,
+            ChatId = chatId,
+            Text = text,
+            Own = false,
+            Time = message.Time,
+            UserId = userId,
+            Status = "delivered",
+            MessageType = 4
+        });
+    }
+
     internal static IReadOnlyList<ConnectionInfo> GetActiveConnections() => _connections.Values.ToList();
     public async Task MarkAsRead(Guid chatId, Guid messageId)
     {

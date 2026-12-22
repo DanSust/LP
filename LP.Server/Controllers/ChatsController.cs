@@ -18,16 +18,19 @@ namespace LP.Server.Controllers
     {
         private readonly ILikeRestrictionService _likeService;
         private readonly IDialogStartersService _dialogStartersService;
+        private readonly IMeetingRouteService _meetingRouteService;
         private readonly IWebHostEnvironment _environment;
         public ChatsController(
             ApplicationContext context,
             ILikeRestrictionService likeService,
             IDialogStartersService dialogStartersService,
+            IMeetingRouteService meetingRouteService,
             IWebHostEnvironment environment
             ) : base(context)
         {
             _likeService = likeService;
             _dialogStartersService = dialogStartersService;
+            _meetingRouteService = meetingRouteService;
             _environment = environment;
         }
 
@@ -42,6 +45,68 @@ namespace LP.Server.Controllers
 
             var result = await _dialogStartersService.GetForUserAsync(UserId, userId, ct);
             return Ok(result);
+        }
+
+        /// <summary>
+        /// «Идеи для встречи»: три шага после взаимного лайка,
+        /// одинаковые варианты для обоих и без точного адреса.
+        /// </summary>
+        [Authorize]
+        [HttpGet("meeting-route/{userId:guid}")]
+        public async Task<IActionResult> GetMeetingRoute(Guid userId, CancellationToken ct)
+        {
+            if (userId == Guid.Empty || userId == UserId)
+            {
+                return BadRequest(new { error = "Некорректный пользователь" });
+            }
+
+            //if (!await _likeService.HasMutualLikeAsync(UserId, userId))
+            //{
+            //    return BadRequest(new
+            //    {
+            //        error = "Маршрут доступен после взаимного лайка",
+            //        code = "MUTUAL_LIKE_REQUIRED"
+            //    });
+            //}
+
+            var route = await _meetingRouteService.GetRouteAsync(UserId, userId, ct);
+            if (route == null)
+            {
+                return BadRequest(new { error = "Маршрут недоступен" });
+            }
+
+            return Ok(route);
+        }
+
+        [Authorize]
+        [HttpPost("meeting-route/{userId:guid}")]
+        public async Task<IActionResult> SaveMeetingRouteChoice(
+            Guid userId,
+            [FromBody] MeetingRouteChoiceRequest request,
+            CancellationToken ct)
+        {
+            if (userId == Guid.Empty || userId == UserId || request == null)
+            {
+                return BadRequest(new { error = "Некорректный запрос" });
+            }
+
+            //if (!await _likeService.HasMutualLikeAsync(UserId, userId))
+            //{
+            //    return BadRequest(new
+            //    {
+            //        error = "Маршрут доступен после взаимного лайка",
+            //        code = "MUTUAL_LIKE_REQUIRED"
+            //    });
+            //}
+
+            var route = await _meetingRouteService.SaveChoiceAsync(
+                UserId, userId, request.Step, request.OptionId, ct);
+            if (route == null)
+            {
+                return BadRequest(new { error = "Некорректный выбор" });
+            }
+
+            return Ok(route);
         }
 
         [Authorize]

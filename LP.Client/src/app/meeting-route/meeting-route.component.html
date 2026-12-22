@@ -1,0 +1,167 @@
+<section class="route-shell"
+         [class.route-overlay]="!inline()"
+         [class.route-inline]="inline()"
+         [attr.role]="inline() ? null : 'dialog'"
+         [attr.aria-modal]="inline() ? null : 'true'"
+         aria-label="Идеи для встречи">
+  <div class="route-panel" [class.route-inline__panel]="inline()">
+    <div class="route-bar" [class.route-inline__bar]="inline()">
+      @if (!inline()) {
+        <button type="button" class="icon-btn" (click)="onBack()" aria-label="Назад">
+          <app-icon name="arrow_back"></app-icon>
+        </button>
+      }
+      <div class="route-bar__title">
+        <strong>Идеи для встречи</strong>
+      </div>
+      <button type="button" class="icon-btn" (click)="close.emit()" aria-label="Закрыть">
+        <app-icon name="close"></app-icon>
+      </button>
+    </div>
+
+    <div class="route-intro">
+      <p>Выберите тему для разговора, вопрос и формат встречи — так будет проще начать общение и договориться о планах.</p>
+      <p>Выборы откроются, когда вы оба заполните карточки.</p>
+      @if (partnerCompleted()) {
+        <div class="route-partner-complete">
+          <app-icon name="check_circle"></app-icon>
+          <span>{{ partnerName() || 'Собеседник' }} тоже заполнил карточку</span>
+        </div>
+      }
+    </div>
+
+    @if (route(); as data) {
+      <div class="route-note">
+        <app-icon name="place"></app-icon>
+        <span>{{ data.cityHint }} · точный адрес не раскрываем</span>
+      </div>
+
+      <div class="route-content">
+        @if (!hasStarted()) {
+          <div class="route-start">
+            <span class="waiting-state__icon"><app-icon name="place"></app-icon></span>
+            <h2>Придумаем, с чего начать</h2>
+            <p>Выберите тему для разговора, вопрос и удобный формат встречи. Пока вы выбираете, собеседник не видит ваши ответы.</p>
+            <p>Когда вы оба заполните карточки, варианты откроются одновременно. Можно будет обсудить совпадения прямо в чате.</p>
+            <div class="finish-actions">
+              <button type="button" class="btn-main" (click)="startRoute()">Заполнить свою часть</button>
+              <button type="button" class="btn-ghost" (click)="skip.emit()">Пропустить маршрут</button>
+            </div>
+          </div>
+        } @else {
+          <mat-stepper class="route-stepper"
+                       orientation="vertical"
+                       [linear]="true"
+                       [selectedIndex]="stepIndex()"
+                       (selectionChange)="onStepperSelection($event.selectedIndex)">
+            <ng-template matStepperIcon="done" let-index="index">{{ index + 1 }}</ng-template>
+            <ng-template matStepperIcon="edit" let-index="index">{{ index + 1 }}</ng-template>
+            @for (step of data.steps; track step.key; let i = $index) {
+              <mat-step [label]="stepLabel(i)" [completed]="!!data.myChoices[step.key]">                
+                <h2 class="step-title">{{ step.title }}</h2>
+                <p class="step-sub">{{ step.subtitle }}</p>
+                <p class="personal-note">{{ data.personalNote }}</p>
+
+                <div class="options">
+                  @for (option of step.options; track option.id) {
+                    <button type="button"
+                            class="opt"
+                            [class.selected]="data.myChoices[step.key] === option.id"
+                            [disabled]="isSaving()"
+                            (click)="selectOption(option.id)">
+                      <span class="opt__ico"><app-icon [name]="step.icon"></app-icon></span>
+                      <span class="opt__txt">
+                        <span>{{ option.title }}</span>
+                        <small>{{ option.subtitle }}</small>
+                      </span>
+                      <i class="mark" aria-hidden="true"></i>
+                    </button>
+                  }
+                </div>
+
+                @if (hint() && stepIndex() === i) {
+                  <p class="hint">{{ hint() }}</p>
+                }
+                <div class="step-actions">
+                  <button type="button" class="btn-main" (click)="onNext()">
+                    {{ i === 2 ? 'К финишу' : 'Продолжить' }}
+                  </button>
+                  <button type="button" class="btn-ghost" (click)="skip.emit()">Пропустить маршрут</button>
+                </div>
+              </mat-step>
+            }
+            <mat-step label="Финиш" [completed]="isWaiting() || showSummary()">
+              @if (isWaiting()) {
+                <div class="waiting-state">
+                  <span class="waiting-state__icon"><app-icon name="schedule"></app-icon></span>
+                  <h2>Ваша часть готова</h2>
+                  <p>Мы сообщили {{ partnerName() || 'собеседнику' }}. Когда вторая часть будет заполнена, вы оба увидите общий результат.</p>
+                  <div class="waiting-state__status">
+                    <span class="waiting-pulse"></span>
+                    Ожидаем ответы собеседника
+                  </div>
+                  <div class="finish-actions">
+                    <button type="button" class="btn-main" (click)="startChat.emit()">Вернуться в чат</button>
+                    <button type="button" class="btn-ghost" (click)="editMyChoices()">Изменить выбор</button>
+                  </div>
+                </div>
+              } @else if (showSummary()) {
+                <div class="summary">
+                  <div class="summary__head">
+                    <span class="summary__badge"><app-icon name="heart_check"></app-icon></span>
+                    <h2>Идеи готовы</h2>
+                    <p>Вы оба заполнили карточки. Обсудите совпадения и договоритесь о встрече в чате.</p>
+                  </div>
+
+                  <div class="summary__list">
+                    @for (step of data.steps; track step.key; let i = $index) {
+                      <div class="summary__row">
+                        <div class="summary__row-head">
+                          <span class="summary__num">{{ i + 1 }}</span>
+                          <strong>{{ i === 0 ? 'Тема разговора' : (i === 1 ? 'Вопрос с подвохом' : 'Формат встречи') }}</strong>
+                          <button type="button" class="summary__edit" (click)="goToStep(i)">Изменить</button>
+                        </div>
+                        <div class="summary__choice">{{ optionTitle(step.key, data.myChoices[step.key]) }}</div>
+                        <div class="summary__status" [class.is-matched]="data.revealed[step.key]">
+                          {{ summaryNote(step.key) }}
+                        </div>
+                      </div>
+                    }
+                  </div>
+                  <div class="finish-actions">
+                    <button type="button" class="btn-main" (click)="startChat.emit()">Готово</button>
+                    <button type="button" class="btn-ghost" (click)="onEditChoice()">Изменить выбор</button>
+                  </div>
+                </div>
+              } @else {
+                <div class="finish-ready">
+                  <span class="waiting-state__icon"><app-icon name="check_circle"></app-icon></span>
+                  <h2>Ваша часть готова</h2>
+                  <p>Отправьте ответы. Собеседник увидит, что вы заполнили карточку, а ваши варианты откроются, когда он тоже закончит.</p>
+                  <div class="finish-actions">
+                    <button type="button" class="btn-main" [disabled]="isSaving()" (click)="onNext()">Отправить свою часть</button>
+                    <button type="button" class="btn-ghost" (click)="skip.emit()">Вернуться в чат</button>
+                  </div>
+                </div>
+              }
+            </mat-step>
+          </mat-stepper>
+        }
+      </div>
+    } @else if (isLoading()) {
+      <div class="route-loading" [class.route-inline__loading]="inline()">Подбираем маршрут…</div>
+    } @else {
+      @if (inline()) {
+        <div class="route-inline__unavailable">
+          <span>{{ hint() || 'Идеи пока недоступны' }}</span>
+          <button type="button" class="btn-inline-ghost" (click)="refresh(false)">Повторить</button>
+        </div>
+      } @else {
+        <div class="route-loading">{{ hint() || 'Идеи пока недоступны' }}</div>
+        <div class="route-cta">
+          <button type="button" class="btn-main" (click)="skip.emit()">Перейти в чат</button>
+        </div>
+      }
+    }
+  </div>
+</section>

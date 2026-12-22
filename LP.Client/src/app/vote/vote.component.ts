@@ -27,6 +27,7 @@ import { SplashScreenComponent } from './../splash/splash.component';
 import { PageStateService } from '../services/PageStateService';
 import { PhotoIconTheme, photoIconClass, pickIconTheme } from '../common/photo-icon-theme';
 import { UserStatusService } from '../services/UserStatusService';
+import { MeetingRouteComponent } from '../meeting-route/meeting-route.component';
 
 import { AppIconComponent } from '../common/app-icon.component';
 interface ExitingProfile {
@@ -40,7 +41,7 @@ interface ExitingProfile {
   selector: 'vote-cards',
   standalone: true,
   imports: [CommonModule, RatingComponent, SplashScreenComponent,
-    AppIconComponent
+    AppIconComponent, MeetingRouteComponent
   ],
   templateUrl: './vote.component.html',
   styleUrls: ['./vote.component.scss']
@@ -92,6 +93,8 @@ export class VoteComponent implements OnInit, AfterViewInit {
   // Взаимный лайк: показываем фирменный splash поверх карточек.
   matchProfileId = signal<string | null>(null);
   matchProfileName = signal<string | null>(null);
+  meetingRoutePartnerId = signal<string | null>(null);
+  meetingRoutePartnerName = signal<string | null>(null);
   matchProfileHref = computed(() => {
     const id = this.matchProfileId();
     return id ? `/vote/${id}` : null;
@@ -700,6 +703,28 @@ export class VoteComponent implements OnInit, AfterViewInit {
     this.matchProfileId.set(null);
     this.matchProfileName.set(null);
     this.onChatClick(id);
+  }
+
+  /** Взаимный лайк → сначала «Идеи для встречи», затем чат. */
+  onStartMeetingRoute(): void {
+    const id = this.matchProfileId();
+    if (!id) return;
+
+    this.meetingRoutePartnerId.set(id);
+    this.meetingRoutePartnerName.set(this.matchProfileName());
+    this.matchProfileId.set(null);
+    this.matchProfileName.set(null);
+  }
+
+  onMeetingRouteClose(): void {
+    this.meetingRoutePartnerId.set(null);
+    this.meetingRoutePartnerName.set(null);
+  }
+
+  onMeetingRouteChat(): void {
+    const id = this.meetingRoutePartnerId();
+    this.onMeetingRouteClose();
+    if (id) this.onChatClick(id);
   }
 
   onDismissMatch(): void {

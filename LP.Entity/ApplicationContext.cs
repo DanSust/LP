@@ -26,6 +26,9 @@
         public DbSet<NewsItem> NewsItems { get; set; } = null!;
         public DbSet<JournalSource> JournalSources { get; set; } = null!;
         public DbSet<Reject> Rejects { get; set; } = null!;
+        public DbSet<MeetingRouteOption> MeetingRouteOptions { get; set; } = null!;
+        public DbSet<MeetingRouteText> MeetingRouteTexts { get; set; } = null!;
+        public DbSet<MeetingRouteChoice> MeetingRouteChoices { get; set; } = null!;
         public ApplicationContext(DbContextOptions<ApplicationContext> options)
             : base(options)
         {
@@ -145,6 +148,12 @@
                 // Составной индекс, если часто ищете по обоим полям
                 entity.HasIndex(r => new { r.Owner, r.UserId })
                     .HasDatabaseName("IX_Rejects_Owner_UserId");
+            });
+
+            md.Entity<MeetingRouteChoice>(entity =>
+            {
+                entity.HasIndex(x => new { x.PairLeft, x.PairRight })
+                    .HasDatabaseName("IX_MeetingRouteChoices_Pair");
             });
 
             //md.Entity<PhotoMain>().ToTable("PhotoMains").HasKey(x=>x.PhotoId);

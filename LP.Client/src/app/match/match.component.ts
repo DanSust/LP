@@ -16,6 +16,7 @@ import { PhotoIconTheme, photoIconClass, pickIconTheme } from '../common/photo-i
 import { Chat, ChatService } from '../services/ChatService';
 import { ToastService } from '../common/toast.service';
 import { ConfirmDialogService } from '../common/confirm-dialog.service';
+import { MeetingRouteComponent } from '../meeting-route/meeting-route.component';
 
 import { AppIconComponent } from '../common/app-icon.component';
 type TabType = 'mutual' | 'viewed' | 'likesMe' | 'iLike';
@@ -30,7 +31,7 @@ interface PaginationState {
   selector: 'match-component',
   standalone: true,
   imports: [CommonModule, RouterLink, MatButtonModule, MatMenuModule, MatProgressSpinnerModule, SplashScreenComponent,
-    AppIconComponent
+    AppIconComponent, MeetingRouteComponent
   ],
   templateUrl: './match.component.html',
   styleUrl: './match.component.scss'
@@ -56,6 +57,8 @@ export class MatchComponent implements OnInit, AfterViewInit, OnDestroy {
   /** Взаимный лайк из «Я нравлюсь»: показываем тот же splash, что и в /vote. */
   matchProfileId: string | null = null;
   matchProfileName: string | null = null;
+  routePartnerId: string | null = null;
+  routePartnerName: string | null = null;
   /** Защита от повторного нажатия, пока запрос в полёте. */
   likingUserId: string | null = null;
 
@@ -419,6 +422,27 @@ export class MatchComponent implements OnInit, AfterViewInit, OnDestroy {
 
     this.onDismissMatch();
     this.onChatClick(id);
+  }
+
+  /** Взаимный лайк → сначала «Идеи для встречи», затем чат. */
+  onStartMeetingRoute(): void {
+    const id = this.matchProfileId;
+    if (!id) return;
+
+    this.routePartnerId = id;
+    this.routePartnerName = this.matchProfileName;
+    this.onDismissMatch();
+  }
+
+  onMeetingRouteClose(): void {
+    this.routePartnerId = null;
+    this.routePartnerName = null;
+  }
+
+  onMeetingRouteChat(): void {
+    const id = this.routePartnerId;
+    this.onMeetingRouteClose();
+    if (id) this.onChatClick(id);
   }
 
   onDismissMatch(): void {

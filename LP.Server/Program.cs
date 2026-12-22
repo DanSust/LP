@@ -216,6 +216,7 @@ class Program
         builder.Services.AddScoped<IAuthService, AuthService>();
         builder.Services.AddScoped<ILikeRestrictionService, LikeRestrictionService>();
         builder.Services.AddScoped<IDialogStartersService, DialogStartersService>();
+        builder.Services.AddScoped<IMeetingRouteService, MeetingRouteService>();
         builder.Services.AddScoped<LP.Common.JwtTokenParser>();
         builder.Services.AddScoped<InterestsStore>();
         builder.Services.AddScoped<IRatingService, RatingService>();

@@ -1,3 +1,12 @@
+@if (routePartnerId; as partnerId) {
+  <app-meeting-route
+    [partnerId]="partnerId"
+    [partnerName]="routePartnerName"
+    (close)="onMeetingRouteClose()"
+    (skip)="onMeetingRouteChat()"
+    (startChat)="onMeetingRouteChat()" />
+}
+
 <app-splash-screen [visible]="showSplash && !matchProfileId" [inline]="true" text="Загружаем галерею" />
 
 <!-- Взаимный лайк: тот же splash, что и в /vote -->
@@ -9,9 +18,9 @@
   [linkText]="matchProfileName"
   [linkHref]="matchProfileHref"
   textAfterLink="понравились друг другу"
-  actionText="Начать диалог"
+  actionText="Начать маршрут"
   dismissText="Продолжить поиск"
-  (action)="onStartMatchChat()"
+  (action)="onStartMeetingRoute()"
   (dismiss)="onDismissMatch()" />
 
 <div class="gallery-wrapper">

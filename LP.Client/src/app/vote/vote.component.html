@@ -1,9 +1,18 @@
+@if (meetingRoutePartnerId(); as partnerId) {
+  <app-meeting-route
+    [partnerId]="partnerId"
+    [partnerName]="meetingRoutePartnerName()"
+    (close)="onMeetingRouteClose()"
+    (skip)="onMeetingRouteChat()"
+    (startChat)="onMeetingRouteChat()" />
+}
+
 <app-splash-screen
   [visible]="!matchProfileId() && profileService.isLoading() && profiles().length === 0"
   [inline]="true"
   text="Загружаем анкеты" />
 
-<!-- Взаимный лайк: тот же splash, но с сообщением и кнопкой перехода в чат -->
+<!-- Взаимный лайк: тот же splash, но с сообщением и кнопкой перехода к маршруту -->
 <app-splash-screen
   [visible]="matchProfileId() !== null"
   [inline]="true"
@@ -12,9 +21,9 @@
   [linkText]="matchProfileName()"
   [linkHref]="matchProfileHref()"
   textAfterLink="понравились друг другу"
-  actionText="Начать диалог"
+  actionText="Начать маршрут"
   dismissText="Продолжить поиск"
-  (action)="onStartMatchChat()"
+  (action)="onStartMeetingRoute()"
   (dismiss)="onDismissMatch()" />
 
 <div class="card-stack" #activePhotoContainer [class.dragging]="isDragging()">

@@ -9,51 +9,70 @@
   </button>
 
   <div class="chat-header">
-    <!--<img class="participant-avatar" [src]="otherParticipantAvatar() || 'assets/default-avatar.svg'" alt="Avatar">-->
-    <app-user-avatar [userId]="chatService.activeChat()?.userId ?? ''"
-                     (click)="onAvatarClick()"
-                     style="cursor: pointer">
-    </app-user-avatar>
-    <span class="participant-name">{{ participantName() }}</span>
+    <div class="chat-header-main">
+      <!--<img class="participant-avatar" [src]="otherParticipantAvatar() || 'assets/default-avatar.svg'" alt="Avatar">-->
+      <app-user-avatar [userId]="chatService.activeChat()?.userId ?? ''"
+                       (click)="onAvatarClick()"
+                       style="cursor: pointer">
+      </app-user-avatar>
+      <div class="participant-info">
+        <span class="participant-name">{{ participantName() }}</span>
+        @if (emptyChatExpiry(); as expiry) {
+          <div class="chat-expiry-banner">
+            Если не написать сообщение, чат будет удалён через
+            <strong>{{ expiry.days }}д {{ expiry.hours }}ч</strong>
+          </div>
+        }
+      </div>
 
-    <div class="menu-container">
-      <button mat-icon-button [matMenuTriggerFor]="chatMenu" class="menu-button" style="color:white">
-        <app-icon name="more_vert"></app-icon>
-      </button>
+      <div class="menu-container">
+        <button mat-icon-button [matMenuTriggerFor]="chatMenu" class="menu-button" style="color:white">
+          <app-icon name="more_vert"></app-icon>
+        </button>
 
-      <mat-menu #chatMenu="matMenu" class="chat-menu" xPosition="before" panelClass="chat-menu-panel">        
-        <button mat-menu-item (click)="openChatReview()">
-          <app-icon name="star"></app-icon>
-          <span>&nbsp;Оценить собеседника</span>
-        </button>        
-        <!--<button mat-menu-item (click)="analizeChat()">
-          <app-icon name="auto_awesome"></app-icon>
-          <span>Анализ чата AI</span>
-        </button>-->
-        <button mat-menu-item (click)="deleteChat()">
-          <app-icon name="delete"></app-icon>
-          <span>&nbsp;Удалить чат</span>
-        </button>
-        <button mat-menu-item (click)="blockUser()">
-          <app-icon name="block"></app-icon>
-          <span>&nbsp;Заблокировать</span>
-        </button>
-        <button mat-menu-item (click)="reportSpam()">
-          <app-icon name="flag"></app-icon>
-          <span>&nbsp;Сообщить о спаме</span>
-        </button>
-      </mat-menu>
+        <mat-menu #chatMenu="matMenu" class="chat-menu" xPosition="before" panelClass="chat-menu-panel">
+          @if (!environment.production) {
+          <button mat-menu-item (click)="openMeetingRoute()">
+            <app-icon name="auto_awesome"></app-icon>
+            <span>&nbsp;Идеи для встречи (dev)</span>
+          </button>
+          }
+          <button mat-menu-item (click)="openChatReview()">
+            <app-icon name="star"></app-icon>
+            <span>&nbsp;Оценить собеседника</span>
+          </button>
+          <!--<button mat-menu-item (click)="analizeChat()">
+            <app-icon name="auto_awesome"></app-icon>
+            <span>Анализ чата AI</span>
+          </button>-->
+          <button mat-menu-item (click)="deleteChat()">
+            <app-icon name="delete"></app-icon>
+            <span>&nbsp;Удалить чат</span>
+          </button>
+          <button mat-menu-item (click)="blockUser()">
+            <app-icon name="block"></app-icon>
+            <span>&nbsp;Заблокировать</span>
+          </button>
+          <button mat-menu-item (click)="reportSpam()">
+            <app-icon name="flag"></app-icon>
+            <span>&nbsp;Сообщить о спаме</span>
+          </button>
+        </mat-menu>
+      </div>
+      <app-chat-review [chatId]="chatService.activeChatId()" style="display: none" />
     </div>
-    <app-chat-review [chatId]="chatService.activeChatId()" style="display: none" />
   </div>
 
-  @if (emptyChatExpiry(); as expiry) {
-  <div class="chat-expiry-banner">
-    Если не написать сообщение, чат будет удалён через
-    <strong>{{ expiry.days }}д {{ expiry.hours }}ч</strong>
-  </div>
-  }
-
+  @if (routePartnerId(); as partnerId) {
+    <div class="meeting-route-container">
+      <app-meeting-route [partnerId]="partnerId"
+                         [partnerName]="routePartnerName()"
+                         [inline]="true"
+                         (close)="closeMeetingRoute()"
+                         (skip)="closeMeetingRoute()"
+                         (startChat)="closeMeetingRoute()" />
+    </div>
+  } @else {
   <div class="messages" #messageContainer>
     @if (showStarters()) {
       <div class="dialog-starters">
@@ -79,6 +98,12 @@
     }
 
     @for (message of chatService.filteredMessages(); track message.id) {
+    @if (message.messageType === 4) {
+      <div class="meeting-route-notice">
+        <app-icon name="auto_awesome"></app-icon>
+        <span>{{ message.text }}</span>
+      </div>
+    } @else {
     <!-- ПАРСИМ СООБЩЕНИЕ ЧЕРЕЗ PIPE -->
     @let parsed = (message.text | parseQuote);
     <div class="message" [class.own]="message.own">
@@ -116,6 +141,7 @@
         }
       </div>
     </div>
+    }
     }
   </div>
 
@@ -164,4 +190,5 @@
     </div>
     }
   </div>
+  }
 </div>

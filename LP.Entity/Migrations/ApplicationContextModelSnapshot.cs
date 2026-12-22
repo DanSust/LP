@@ -54,25 +54,51 @@ namespace LP.Entity.Migrations
 
             modelBuilder.Entity("LP.Entity.ChatReview", b =>
                 {
-                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uniqueidentifier");
-                    b.Property<Guid>("ChatId").HasColumnType("uniqueidentifier");
-                    b.Property<DateTime>("CreatedAt").HasColumnType("datetime2");
-                    b.Property<string>("Tag").HasMaxLength(32).HasColumnType("nvarchar(32)");
-                    b.Property<Guid>("RatedUserId").HasColumnType("uniqueidentifier");
-                    b.Property<int>("Rating").HasColumnType("int");
-                    b.Property<Guid>("ReviewerId").HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ChatId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("RatedUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Rating")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("ReviewerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Tag")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
                     b.HasKey("Id");
+
                     b.HasIndex("RatedUserId");
-                    b.HasIndex("ChatId", "ReviewerId").IsUnique();
+
+                    b.HasIndex("ChatId", "ReviewerId")
+                        .IsUnique();
+
                     b.ToTable("ChatReviews");
                 });
 
             modelBuilder.Entity("LP.Entity.ChatReviewCriterion", b =>
                 {
-                    b.Property<Guid>("ChatReviewId").HasColumnType("uniqueidentifier");
-                    b.Property<Guid>("ReviewCriterionId").HasColumnType("uniqueidentifier");
+                    b.Property<Guid>("ChatReviewId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ReviewCriterionId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.HasKey("ChatReviewId", "ReviewCriterionId");
+
                     b.HasIndex("ReviewCriterionId");
+
                     b.ToTable("ChatReviewCriteria");
                 });
 
@@ -410,6 +436,98 @@ namespace LP.Entity.Migrations
                     b.ToTable("JournalSources");
                 });
 
+            modelBuilder.Entity("LP.Entity.MeetingRouteChoice", b =>
+                {
+                    b.Property<Guid>("PairLeft")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("PairRight")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Step")
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<string>("OptionId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("PairLeft", "PairRight", "UserId", "Step");
+
+                    b.HasIndex("PairLeft", "PairRight")
+                        .HasDatabaseName("IX_MeetingRouteChoices_Pair");
+
+                    b.ToTable("MeetingRouteChoices");
+                });
+
+            modelBuilder.Entity("LP.Entity.MeetingRouteOption", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("CitySubtitle")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("InterestKeywords")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Step")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<string>("Subtitle")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Code");
+
+                    b.ToTable("MeetingRouteOptions");
+                });
+
+            modelBuilder.Entity("LP.Entity.MeetingRouteText", b =>
+                {
+                    b.Property<string>("Code")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.HasKey("Code");
+
+                    b.ToTable("MeetingRouteTexts");
+                });
+
             modelBuilder.Entity("LP.Entity.Message", b =>
                 {
                     b.Property<Guid>("Id")
@@ -727,30 +845,33 @@ namespace LP.Entity.Migrations
                     b.ToTable("Rejects");
                 });
 
-            modelBuilder.Entity("LP.Entity.ChatReviewCriterion", b =>
-                {
-                    b.HasOne("LP.Entity.ChatReview", null)
-                        .WithMany()
-                        .HasForeignKey("ChatReviewId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.HasOne("LP.Entity.ReviewCriterion", null)
-                        .WithMany()
-                        .HasForeignKey("ReviewCriterionId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-                });
-
             modelBuilder.Entity("LP.Entity.ReviewCriterion", b =>
                 {
-                    b.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnType("uniqueidentifier");
-                    b.Property<string>("Code").IsRequired().HasMaxLength(64).HasColumnType("nvarchar(64)");
-                    b.Property<bool>("IsActive").HasColumnType("bit");
-                    b.Property<string>("Name").IsRequired().HasMaxLength(200).HasColumnType("nvarchar(200)");
-                    b.Property<int>("SortOrder").HasColumnType("int");
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
                     b.HasKey("Id");
-                    b.HasIndex("Code").IsUnique();
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
                     b.ToTable("ReviewCriteria");
                 });
 
@@ -893,6 +1014,21 @@ namespace LP.Entity.Migrations
                     b.HasIndex("Like", "IsLike", "IsViewed");
 
                     b.ToTable("Votes");
+                });
+
+            modelBuilder.Entity("LP.Entity.ChatReviewCriterion", b =>
+                {
+                    b.HasOne("LP.Entity.ChatReview", null)
+                        .WithMany()
+                        .HasForeignKey("ChatReviewId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("LP.Entity.ReviewCriterion", null)
+                        .WithMany()
+                        .HasForeignKey("ReviewCriterionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("LP.Entity.Connectity", b =>

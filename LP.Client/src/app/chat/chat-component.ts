@@ -25,6 +25,7 @@ import { DialogStarter, DialogStartersService } from './dialog-starters.service'
 
 import { AppIconComponent } from '../common/app-icon.component';
 import { ChatReviewComponent } from './chat-review.component';
+import { MeetingRouteComponent } from '../meeting-route/meeting-route.component';
 import { environment } from '../../environments/environment';
 const QUOTE_DELIMITER = '[[[QUOTE:';
 const QUOTE_END = ']]]';
@@ -45,7 +46,7 @@ const EMOJIS = [
   selector: 'app-chat',
   standalone: true,
   imports: [CommonModule, FormsModule, UserAvatarComponent, ParseQuotePipe, MatMenuModule, SplashScreenComponent,
-    AppIconComponent, ChatReviewComponent
+    AppIconComponent, ChatReviewComponent, MeetingRouteComponent
   ],
   templateUrl: './chat.component.html',
   styleUrl: './chat.component.scss'
@@ -56,6 +57,7 @@ export class ChatView {
   @ViewChild(ChatReviewComponent) chatReview?: ChatReviewComponent;
 
   readonly isLocalEnvironment = environment.local;
+  readonly environment = environment;
 
   newMessage = '';
   chatService = inject(ChatService);
@@ -65,6 +67,8 @@ export class ChatView {
 
   showMenu = signal(false);
   showEmojiPicker = signal(false);
+  routePartnerId = signal<string | null>(null);
+  routePartnerName = signal<string | null>(null);
   quotedMessage = signal<Message | null>(null);
   sendError = signal<string | null>(null);
   isSending = signal(false);
@@ -164,6 +168,22 @@ export class ChatView {
 
   openChatReview(): void {
     this.chatReview?.open();
+  }
+
+  /** Dev-пункт меню для проверки «Маршрута к встрече» прямо из чата. */
+  openMeetingRoute(): void {
+    const userId = this.chatService.otherUser()?.userId;
+    if (!userId) {
+      this.toast.error('Собеседник не определён');
+      return;
+    }
+    this.routePartnerName.set(this.participantName());
+    this.routePartnerId.set(userId);
+  }
+
+  closeMeetingRoute(): void {
+    this.routePartnerId.set(null);
+    this.routePartnerName.set(null);
   }
 
   @HostListener('document:click', ['$event'])

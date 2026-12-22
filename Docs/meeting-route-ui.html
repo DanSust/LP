@@ -1,0 +1,561 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Маршрут к встрече — 3 варианта UI</title>
+<style>
+  :root{
+    --gradient-top:#557A94;
+    --gradient-bottom:#7396AE;
+    --accent:#e91e63;
+    --accent-soft:#f06292;
+    --blue:#03a9f4;
+    --blue-soft:#b3e5fc;
+    --text:rgba(255,255,255,.87);
+    --text-2:rgba(255,255,255,.6);
+    --text-hint:rgba(255,255,255,.38);
+    --divider:rgba(255,255,255,.12);
+    --surface:#456f7a;
+    --surface-dark:#1e1e1e;
+    --radius:12px;
+  }
+
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    background:#141414;
+    color:var(--text);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+
+  .page-head{
+    padding:28px 20px 8px;
+    text-align:center;
+  }
+  .page-head h1{font-size:20px;margin:0 0 6px}
+  .page-head p{margin:0;color:var(--text-2);font-size:13px}
+
+  .showcase{
+    display:flex;
+    flex-wrap:wrap;
+    gap:28px;
+    justify-content:center;
+    align-items:flex-start;
+    padding:20px 16px 48px;
+  }
+  .variant{width:390px;max-width:100%}
+  .variant-label{
+    display:flex;align-items:baseline;gap:10px;
+    margin:0 0 10px 4px;
+  }
+  .variant-label b{font-size:15px}
+  .variant-label span{font-size:12px;color:var(--text-hint)}
+
+  .phone{
+    position:relative;
+    width:390px;
+    max-width:100%;
+    height:760px;
+    border-radius:24px;
+    overflow:hidden;
+    background:linear-gradient(to bottom,var(--gradient-top) 0%,var(--gradient-bottom) 100%);
+    border:1px solid rgba(255,255,255,.14);
+    box-shadow:0 16px 40px rgba(0,0,0,.45);
+    display:flex;
+    flex-direction:column;
+  }
+
+  .app-bar{
+    height:64px;
+    flex:0 0 64px;
+    display:flex;align-items:center;gap:10px;
+    padding:0 14px;
+    border-bottom:1px solid var(--divider);
+  }
+  .app-bar .title{display:flex;flex-direction:column;line-height:1.25;flex:1;min-width:0}
+  .app-bar .title strong{font-size:15px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .app-bar .title span{font-size:11px;color:var(--text-2)}
+  .icon-btn{
+    width:36px;height:36px;flex:0 0 36px;
+    display:inline-flex;align-items:center;justify-content:center;
+    border:0;border-radius:10px;background:transparent;color:var(--text);
+    cursor:pointer;
+  }
+  .icon-btn:hover{background:rgba(255,255,255,.08)}
+  svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+
+  .route-note{
+    margin:10px 14px 0;
+    padding:8px 10px;
+    border-radius:10px;
+    background:rgba(0,0,0,.18);
+    color:var(--text-2);
+    font-size:11px;
+    display:flex;align-items:center;gap:8px;
+  }
+  .route-note svg{width:14px;height:14px;flex:0 0 14px}
+
+  .content{flex:1;min-height:0;overflow:auto;padding:14px 14px 10px;scrollbar-width:thin}
+  .content::-webkit-scrollbar{width:5px}
+  .content::-webkit-scrollbar-thumb{background:var(--divider);border-radius:3px}
+
+  .bottom-cta{
+    flex:0 0 auto;
+    padding:10px 14px 12px;
+    border-top:1px solid var(--divider);
+    background:rgba(0,0,0,.12);
+  }
+  .btn-main{
+    width:100%;height:46px;border:0;border-radius:12px;
+    background:linear-gradient(45deg,var(--accent),var(--accent-soft));
+    color:#fff;font:600 14px inherit;cursor:pointer;
+    box-shadow:0 4px 12px rgba(233,30,99,.28);
+  }
+  .btn-main:active{transform:scale(.985)}
+  .btn-ghost{
+    display:block;margin:8px auto 0;border:0;background:transparent;
+    color:var(--text-2);font:500 12px inherit;cursor:pointer;
+  }
+
+  .bottom-nav{
+    flex:0 0 62px;height:62px;
+    display:flex;align-items:center;justify-content:space-around;
+    background:#7396AE;border-top:1px solid #557A94;
+  }
+  .nav-item{
+    display:flex;flex-direction:column;align-items:center;gap:3px;
+    color:rgba(255,255,255,.72);font-size:10px;
+  }
+  .nav-item.active{color:#fff}
+  .nav-item svg{width:21px;height:21px}
+
+  /* ---------- Вариант 1: пошаговый ---------- */
+  .steps{display:flex;gap:8px;margin-bottom:16px}
+  .seg{
+    flex:1;height:30px;border-radius:999px;
+    display:flex;align-items:center;justify-content:center;gap:6px;
+    background:rgba(255,255,255,.08);
+    color:var(--text-hint);font-size:11px;font-weight:650;
+    border:1px solid transparent;
+  }
+  .seg b{
+    width:18px;height:18px;border-radius:50%;
+    display:inline-flex;align-items:center;justify-content:center;
+    background:rgba(255,255,255,.12);font-size:10px;
+  }
+  .seg.active{background:rgba(255,255,255,.16);color:#fff;border-color:rgba(255,255,255,.28)}
+  .seg.active b{background:linear-gradient(45deg,var(--blue),var(--blue-soft));color:#123}
+  .seg.done{background:rgba(3,169,244,.16);color:var(--blue-soft)}
+  .seg.done b{background:var(--blue);color:#fff}
+
+  .wizard-panel{display:none}
+  .wizard-panel.active{display:block;animation:fade .22s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+  .step-kicker{font-size:11px;color:var(--text-2);letter-spacing:.02em}
+  .step-title{font-size:20px;line-height:1.25;margin:6px 0 6px;font-weight:650}
+  .step-sub{font-size:12px;color:var(--text-2);line-height:1.45;margin:0 0 14px}
+
+  .options{display:flex;flex-direction:column;gap:9px}
+  .opt{
+    width:100%;min-height:58px;
+    display:flex;align-items:center;gap:11px;text-align:left;
+    padding:10px 12px;border-radius:var(--radius);
+    border:1px solid var(--divider);
+    background:rgba(255,255,255,.06);
+    color:var(--text);font:500 13px inherit;cursor:pointer;
+    transition:background .18s,border-color .18s,transform .18s;
+  }
+  .opt:hover{background:rgba(255,255,255,.11)}
+  .opt:active{transform:scale(.99)}
+  .opt .ico{
+    width:34px;height:34px;flex:0 0 34px;border-radius:10px;
+    display:flex;align-items:center;justify-content:center;
+    background:rgba(255,255,255,.1);color:var(--blue-soft);
+  }
+  .opt .txt{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+  .opt .txt small{font-size:11px;color:var(--text-2);font-weight:400}
+  .opt .mark{
+    width:18px;height:18px;flex:0 0 18px;border-radius:50%;
+    border:1px solid rgba(255,255,255,.3);
+  }
+  .opt.selected{border-color:rgba(233,30,99,.8);background:rgba(233,30,99,.14)}
+  .opt.selected .mark{background:var(--accent);border-color:var(--accent);position:relative}
+  .opt.selected .mark::after{
+    content:"";position:absolute;left:5px;top:2px;width:5px;height:9px;
+    border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg);
+  }
+
+  /* ---------- Вариант 2: таймлайн ---------- */
+  .timeline{position:relative;padding-left:30px;display:flex;flex-direction:column;gap:12px}
+  .timeline::before{
+    content:"";position:absolute;left:13px;top:14px;bottom:14px;
+    width:2px;background:var(--divider);
+  }
+  .tl-step{position:relative;border-radius:var(--radius);background:rgba(0,0,0,.16);border:1px solid var(--divider);overflow:hidden}
+  .tl-step::before{
+    content:"";position:absolute;left:-23px;top:18px;
+    width:14px;height:14px;border-radius:50%;
+    background:var(--gradient-top);border:3px solid var(--gradient-bottom);
+  }
+  .tl-step.open::before{background:var(--accent);border-color:#fff}
+  .tl-step summary{
+    list-style:none;cursor:pointer;padding:14px 14px 14px 16px;
+    display:flex;align-items:center;gap:10px;font-size:13px;font-weight:600;
+  }
+  .tl-step summary::-webkit-details-marker{display:none}
+  .tl-step summary .num{
+    width:22px;height:22px;border-radius:50%;flex:0 0 22px;
+    background:rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;
+    font-size:11px;color:var(--text-2);
+  }
+  .tl-step.open summary .num{background:var(--accent);color:#fff}
+  .tl-step summary .state{margin-left:auto;font-size:10px;color:var(--text-hint)}
+  .tl-step .tl-body{padding:0 14px 14px 16px}
+  .chips{display:flex;flex-wrap:wrap;gap:7px}
+  .chip{
+    border:1px solid var(--divider);background:rgba(255,255,255,.06);
+    color:var(--text-2);border-radius:999px;padding:7px 11px;font:500 11px inherit;cursor:pointer;
+  }
+  .chip.on{border-color:var(--accent);background:rgba(233,30,99,.16);color:#fff}
+  .reveal{
+    margin-top:10px;padding:10px 12px;border-radius:10px;
+    background:rgba(3,169,244,.12);color:var(--blue-soft);font-size:11px;
+  }
+  .hidden-addr{
+    display:flex;align-items:center;gap:8px;margin-top:10px;
+    color:var(--text-hint);font-size:11px;
+  }
+
+  /* ---------- Вариант 3: карточки ---------- */
+  .dots{display:flex;justify-content:center;gap:6px;margin:2px 0 14px}
+  .dot{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.25)}
+  .dot.active{width:20px;border-radius:999px;background:var(--accent)}
+  .stack{position:relative;height:470px}
+  .choice-card{
+    position:absolute;inset:0;
+    border-radius:14px;overflow:hidden;
+    border:1px solid rgba(255,255,255,.14);
+    background:linear-gradient(160deg,var(--surface),#2d2d2d);
+    padding:18px;display:flex;flex-direction:column;
+  }
+  .choice-card.behind{
+    transform:scale(.94) translateY(12px);
+    opacity:.55;filter:blur(1.4px) brightness(.85);
+    pointer-events:none;
+  }
+  .choice-card.behind.two{transform:scale(.88) translateY(22px);opacity:.3}
+  .choice-hero{
+    flex:1;border-radius:12px;
+    background:
+      radial-gradient(circle at 30% 25%,rgba(255,255,255,.18),transparent 45%),
+      linear-gradient(135deg,#557A94,#7396AE);
+    display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;
+  }
+  .choice-hero .big-ico{
+    width:74px;height:74px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    background:rgba(255,255,255,.14);color:#fff;
+  }
+  .choice-hero .big-ico svg{width:34px;height:34px}
+  .choice-hero .tag{font-size:11px;color:rgba(255,255,255,.75);background:rgba(0,0,0,.22);padding:5px 10px;border-radius:999px}
+  .choice-title{font-size:19px;font-weight:650;margin:14px 0 6px}
+  .choice-desc{font-size:12px;color:var(--text-2);line-height:1.5}
+  .pair-note{
+    margin-top:12px;padding:10px 12px;border-radius:10px;
+    background:rgba(233,30,99,.13);border:1px solid rgba(233,30,99,.28);
+    font-size:11px;color:#ffd6e5;
+  }
+  .swipe-actions{display:flex;gap:10px;align-items:center}
+  .btn-round{
+    width:46px;height:46px;flex:0 0 46px;border-radius:50%;
+    border:1px solid var(--divider);background:rgba(255,255,255,.08);
+    color:var(--text-2);display:flex;align-items:center;justify-content:center;cursor:pointer;
+  }
+  .btn-round.primary{
+    background:linear-gradient(45deg,var(--accent),var(--accent-soft));
+    border-color:transparent;color:#fff;box-shadow:0 4px 12px rgba(233,30,99,.3);
+  }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1116 0z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 01-8 8H7l-4 3 1-5a8 8 0 1117-6z"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"/><path d="M19 16l.7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7L19 16z"/></symbol>
+  <symbol id="i-question" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.5 2.5 0 114 2c-.9.7-1.6 1.2-1.6 2.5"/><path d="M12 17h.01"/></symbol>
+  <symbol id="i-place" viewBox="0 0 24 24"><path d="M4 9l8-5 8 5v10a1 1 0 01-1 1H5a1 1 0 01-1-1V9z"/><path d="M9 20v-6h6v6"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M20.8 5.6a5.2 5.2 0 00-7.4 0L12 7l-1.4-1.4a5.2 5.2 0 00-7.4 7.4L12 21l8.8-8a5.2 5.2 0 000-7.4z"/></symbol>
+  <symbol id="i-person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0116 0"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12l5 5L20 7"/></symbol>
+</svg>
+
+<header class="page-head">
+  <h1>«Маршрут к встрече» — 3 варианта UI</h1>
+  <p>Цвета, скругления и нижняя навигация взяты из текущих стилей приложения</p>
+</header>
+
+<main class="showcase">
+
+  <!-- ================= ВАРИАНТ 1 ================= -->
+  <section class="variant">
+    <div class="variant-label"><b>1. Пошаговый маршрут</b><span>один шаг на экране · прогресс сверху</span></div>
+    <div class="phone">
+      <div class="app-bar">
+        <button class="icon-btn" aria-label="Назад"><svg><use href="#i-back"/></svg></button>
+        <div class="title"><strong>Маршрут к встрече</strong><span>Взаимная симпатия · Анна, 27</span></div>
+        <button class="icon-btn" aria-label="Закрыть"><svg><use href="#i-close"/></svg></button>
+      </div>
+      <div class="route-note"><svg><use href="#i-pin"/></svg>Точный адрес пока не раскрываем</div>
+
+      <div class="content" data-wizard>
+        <div class="steps">
+          <div class="seg active"><b>1</b> Тема</div>
+          <div class="seg"><b>2</b> Вопрос</div>
+          <div class="seg"><b>3</b> Место</div>
+        </div>
+
+        <div class="wizard-panel active">
+          <div class="step-kicker">ШАГ 1 ИЗ 3</div>
+          <h2 class="step-title">О чём поговорим?</h2>
+          <p class="step-sub">Выбрали по вашим интересам — совпадение появится у обоих.</p>
+          <div class="options">
+            <button class="opt selected"><span class="ico"><svg><use href="#i-spark"/></svg></span><span class="txt">Книги и фильмы<small>Обсудим любимые истории</small></span><i class="mark"></i></button>
+            <button class="opt"><span class="ico"><svg><use href="#i-place"/></svg></span><span class="txt">Путешествия<small>Где мечтаете побывать</small></span><i class="mark"></i></button>
+            <button class="opt"><span class="ico"><svg><use href="#i-chat"/></svg></span><span class="txt">Просто жизнь<small>Без сценария, как получится</small></span><i class="mark"></i></button>
+          </div>
+        </div>
+
+        <div class="wizard-panel">
+          <div class="step-kicker">ШАГ 2 ИЗ 3</div>
+          <h2 class="step-title">Спросите друг друга</h2>
+          <p class="step-sub">Ответы откроются одновременно — без неловкого «а ты первый».</p>
+          <div class="options">
+            <button class="opt selected"><span class="ico"><svg><use href="#i-question"/></svg></span><span class="txt">Какое воспоминание вы бы повторили?<small>Один вопрос для обоих</small></span><i class="mark"></i></button>
+            <button class="opt"><span class="ico"><svg><use href="#i-question"/></svg></span><span class="txt">Чему вы научились в этом году?<small>Можно ответить коротко</small></span><i class="mark"></i></button>
+            <button class="opt"><span class="ico"><svg><use href="#i-question"/></svg></span><span class="txt">Что вас смешит без причины?<small>Лёгкий старт разговора</small></span><i class="mark"></i></button>
+          </div>
+        </div>
+
+        <div class="wizard-panel">
+          <div class="step-kicker">ШАГ 3 ИЗ 3</div>
+          <h2 class="step-title">Куда пойдём?</h2>
+          <p class="step-sub">Выберите формат встречи. Адрес придёт только после совпадения.</p>
+          <div class="options">
+            <button class="opt selected"><span class="ico"><svg><use href="#i-place"/></svg></span><span class="txt">Кофе в центре<small>Уютно и на 30 минут</small></span><i class="mark"></i></button>
+            <button class="opt"><span class="ico"><svg><use href="#i-place"/></svg></span><span class="txt">Прогулка по набережной<small>Если погода хорошая</small></span><i class="mark"></i></button>
+            <button class="opt"><span class="ico"><svg><use href="#i-place"/></svg></span><span class="txt">Небольшая выставка<small>Есть что обсудить рядом</small></span><i class="mark"></i></button>
+          </div>
+        </div>
+      </div>
+
+      <div class="bottom-cta">
+        <button class="btn-main btn-next">Продолжить</button>
+        <button class="btn-ghost">Пропустить маршрут</button>
+      </div>
+      <div class="bottom-nav">
+        <div class="nav-item"><svg><use href="#i-heart"/></svg>Лайки</div>
+        <div class="nav-item"><svg><use href="#i-spark"/></svg>Шанс</div>
+        <div class="nav-item active"><svg><use href="#i-chat"/></svg>Чаты</div>
+        <div class="nav-item"><svg><use href="#i-person"/></svg>Профиль</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= ВАРИАНТ 2 ================= -->
+  <section class="variant">
+    <div class="variant-label"><b>2. Маршрут-лента</b><span>все шаги сразу · как чат/лента</span></div>
+    <div class="phone">
+      <div class="app-bar">
+        <button class="icon-btn" aria-label="Назад"><svg><use href="#i-back"/></svg></button>
+        <div class="title"><strong>Маршрут к встрече</strong><span>Анна · 3 шага</span></div>
+        <button class="icon-btn" aria-label="Закрыть"><svg><use href="#i-close"/></svg></button>
+      </div>
+      <div class="route-note"><svg><use href="#i-pin"/></svg>Адрес откроется после совпадения</div>
+
+      <div class="content">
+        <div class="timeline">
+          <details class="tl-step open">
+            <summary><span class="num">1</span> Тема разговора <span class="state">выбрано ✓</span></summary>
+            <div class="tl-body">
+              <div class="chips">
+                <button class="chip on">Книги и фильмы</button>
+                <button class="chip">Путешествия</button>
+                <button class="chip">Просто жизнь</button>
+              </div>
+              <div class="reveal">Оба выбрали «Книги и фильмы» — тема зафиксирована.</div>
+            </div>
+          </details>
+
+          <details class="tl-step">
+            <summary><span class="num">2</span> Неожиданный вопрос <span class="state">ждём ответ</span></summary>
+            <div class="tl-body">
+              <p class="step-sub">Какое воспоминание вы бы повторили?</p>
+              <div class="chips">
+                <button class="chip on">Этот вопрос</button>
+                <button class="chip">Другой вопрос</button>
+              </div>
+              <div class="hidden-addr"><svg><use href="#i-question"/></svg>Ответы появятся у обоих одновременно.</div>
+            </div>
+          </details>
+
+          <details class="tl-step">
+            <summary><span class="num">3</span> Место встречи <span class="state">не выбрано</span></summary>
+            <div class="tl-body">
+              <div class="chips">
+                <button class="chip on">Кофе в центре</button>
+                <button class="chip">Набережная</button>
+                <button class="chip">Выставка</button>
+              </div>
+              <div class="hidden-addr"><svg><use href="#i-pin"/></svg>Район виден обоим, точная точка — после совпадения.</div>
+            </div>
+          </details>
+        </div>
+      </div>
+
+      <div class="bottom-cta">
+        <button class="btn-main btn-next">Готово, начать маршрут</button>
+        <button class="btn-ghost">Вернуться в чат</button>
+      </div>
+      <div class="bottom-nav">
+        <div class="nav-item"><svg><use href="#i-heart"/></svg>Лайки</div>
+        <div class="nav-item"><svg><use href="#i-spark"/></svg>Шанс</div>
+        <div class="nav-item active"><svg><use href="#i-chat"/></svg>Чаты</div>
+        <div class="nav-item"><svg><use href="#i-person"/></svg>Профиль</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= ВАРИАНТ 3 ================= -->
+  <section class="variant">
+    <div class="variant-label"><b>3. Карточки-выбор</b><span>как /vote · свайп-подложка</span></div>
+    <div class="phone">
+      <div class="app-bar">
+        <button class="icon-btn" aria-label="Назад"><svg><use href="#i-back"/></svg></button>
+        <div class="title"><strong>Маршрут к встрече</strong><span>Шаг 1 из 3 · Анна</span></div>
+        <button class="icon-btn" aria-label="Закрыть"><svg><use href="#i-close"/></svg></button>
+      </div>
+      <div class="route-note"><svg><use href="#i-pin"/></svg>Без точного адреса</div>
+
+      <div class="content" data-wizard>
+        <div class="dots">
+          <span class="dot active"></span><span class="dot"></span><span class="dot"></span>
+        </div>
+
+        <div class="wizard-panel active">
+          <div class="stack">
+            <div class="choice-card behind two"><div class="choice-hero"></div></div>
+            <div class="choice-card behind"><div class="choice-hero"></div></div>
+            <div class="choice-card">
+              <div class="choice-hero">
+                <span class="big-ico"><svg><use href="#i-spark"/></svg></span>
+                <span class="tag">Тема для разговора</span>
+              </div>
+              <h2 class="choice-title">Книги и фильмы</h2>
+              <p class="choice-desc">Вы оба любите истории, которые обсуждаются ещё долго после финала.</p>
+              <div class="pair-note">Похожие интересы у вас уже есть — это совпадение.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="wizard-panel">
+          <div class="stack">
+            <div class="choice-card behind"><div class="choice-hero"></div></div>
+            <div class="choice-card">
+              <div class="choice-hero">
+                <span class="big-ico"><svg><use href="#i-question"/></svg></span>
+                <span class="tag">Неожиданный вопрос</span>
+              </div>
+              <h2 class="choice-title">Какое воспоминание повторить?</h2>
+              <p class="choice-desc">Ответы откроются одновременно, когда оба выберут вопрос.</p>
+              <div class="pair-note">Можно пропустить — маршрут не прервётся.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="wizard-panel">
+          <div class="stack">
+            <div class="choice-card">
+              <div class="choice-hero">
+                <span class="big-ico"><svg><use href="#i-place"/></svg></span>
+                <span class="tag">Место · центр</span>
+              </div>
+              <h2 class="choice-title">Кофе в центре</h2>
+              <p class="choice-desc">Формат виден обоим. Адрес придёт, когда вы оба подтвердите выбор.</p>
+              <div class="pair-note">Точная точка не раскрывается до совпадения.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bottom-cta">
+        <div class="swipe-actions">
+          <button class="btn-round" aria-label="Другой вариант"><svg><use href="#i-close"/></svg></button>
+          <button class="btn-main btn-next" style="flex:1">Выбрать</button>
+          <button class="btn-round primary" aria-label="Подтвердить"><svg><use href="#i-check"/></svg></button>
+        </div>
+      </div>
+      <div class="bottom-nav">
+        <div class="nav-item"><svg><use href="#i-heart"/></svg>Лайки</div>
+        <div class="nav-item"><svg><use href="#i-spark"/></svg>Шанс</div>
+        <div class="nav-item active"><svg><use href="#i-chat"/></svg>Чаты</div>
+        <div class="nav-item"><svg><use href="#i-person"/></svg>Профиль</div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<script>
+  document.querySelectorAll('[data-wizard]').forEach(function (root) {
+    var panels = Array.prototype.slice.call(root.querySelectorAll('.wizard-panel'));
+    var segs = Array.prototype.slice.call(root.querySelectorAll('.seg'));
+    var dots = Array.prototype.slice.call(root.querySelectorAll('.dot'));
+    var next = root.closest('.phone').querySelector('.btn-next');
+    var step = 0;
+
+    function render() {
+      panels.forEach(function (p, i) { p.classList.toggle('active', i === step); });
+      segs.forEach(function (s, i) {
+        s.classList.toggle('active', i === step);
+        s.classList.toggle('done', i < step);
+      });
+      dots.forEach(function (d, i) { d.classList.toggle('active', i === step); });
+      if (next) next.textContent = step === panels.length - 1 ? 'Завершить маршрут' : (root.querySelector('.choice-card') ? 'Выбрать' : 'Продолжить');
+    }
+
+    root.querySelectorAll('.opt, .chip').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var group = btn.parentElement;
+        group.querySelectorAll('.opt, .chip').forEach(function (b) { b.classList.remove('selected', 'on'); });
+        btn.classList.add(btn.classList.contains('chip') ? 'on' : 'selected');
+      });
+    });
+
+    if (next) {
+      next.addEventListener('click', function () {
+        if (step < panels.length - 1) {
+          step += 1;
+          render();
+        } else {
+          next.textContent = 'Маршрут готов ✓';
+        }
+      });
+    }
+    render();
+  });
+
+  document.querySelectorAll('.tl-step summary').forEach(function (summary) {
+    summary.addEventListener('click', function () {
+      document.querySelectorAll('.tl-step').forEach(function (d) { d.classList.remove('open'); });
+      summary.parentElement.classList.add('open');
+    });
+  });
+</script>
+</body>
+</html>
