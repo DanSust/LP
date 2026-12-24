@@ -31,6 +31,7 @@ import { BaseComponent } from '../../common/base.component';
 import { RouterLink } from '@angular/router';
 
 import { AppIconComponent } from '../../common/app-icon.component';
+import { BrowserNotificationService } from '../../services/BrowserNotificationService';
 /** Город желательно выбрать из списка (объект с id), но для сохранения профиля не обязателен. */
 function townSelectedValidator(control: AbstractControl): ValidationErrors | null {
   const value = control.value;
@@ -138,6 +139,7 @@ export class UserProfile extends BaseComponent {
     private toast: ToastService,
     private locationService: LocationService,
     private confirmDialog: ConfirmDialogService,
+    private browserNotifications: BrowserNotificationService,
     @Inject(API_BASE_URL) private base: string)
   {
     super();
@@ -149,6 +151,7 @@ export class UserProfile extends BaseComponent {
       IsActive: true,
       SendEmail: true,
       SendTelegram: true,
+      SendBrowserNotifications: false,
       WithPhoto: true,
       WithEmail: true,
       WithLikes: false,
@@ -307,6 +310,7 @@ export class UserProfile extends BaseComponent {
       IsActive: !userInfo.isPaused,
       SendEmail: !!userInfo.sendEmail,
       SendTelegram: !!userInfo.sendTelegram,
+      SendBrowserNotifications: !!userInfo.sendBrowserNotifications,
       WithPhoto: !!userInfo.withPhoto,
       WithEmail: !!userInfo.withEmail,
       WithLikes: !!userInfo.withLikes,
@@ -318,6 +322,7 @@ export class UserProfile extends BaseComponent {
       AgeTo: userInfo.ageTo || 100,
       Aim: userInfo.aim !== undefined && userInfo.aim !== null ? String(userInfo.aim) : '1'
     });
+    this.browserNotifications.setEnabled(!!userInfo.sendBrowserNotifications);
 
     // ✅ Сбрасываем и устанавливаем интересы
     for (const item of this.interests) {
@@ -638,6 +643,7 @@ export class UserProfile extends BaseComponent {
       IsActive: value.IsActive,
       SendEmail: value.SendEmail,
       SendTelegram: value.SendTelegram,
+      SendBrowserNotifications: value.SendBrowserNotifications,
       WithPhoto: value.WithPhoto,
       WithEmail: value.WithEmail,
       WithLikes: value.WithLikes,
@@ -666,6 +672,27 @@ export class UserProfile extends BaseComponent {
           this.isSaving = false;
         }
       });
+  }
+
+  async onBrowserNotificationsChange(enabled: boolean): Promise<void> {
+    if (!enabled) {
+      this.browserNotifications.setEnabled(false);
+      return;
+    }
+
+    const granted = await this.browserNotifications.requestPermission();
+    if (!granted) {
+      this.form.get('SendBrowserNotifications')?.setValue(false);
+      this.browserNotifications.setEnabled(false);
+      this.toast.warning(
+        typeof Notification === 'undefined'
+          ? 'Этот браузер не поддерживает уведомления'
+          : 'Разрешите уведомления для сайта в настройках браузера'
+      );
+      return;
+    }
+
+    this.browserNotifications.setEnabled(true);
   }
 
   private scrollToFirstInvalidControl() {

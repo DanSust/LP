@@ -206,6 +206,7 @@ namespace LP.Server.Controllers
                     AgeTo = 80,
                     SendEmail = true,
                     SendTelegram = true,
+                    SendBrowserNotifications = false,
                     WithPhoto = true,
                     WithEmail = true,
                     WithLikes = false,
@@ -271,6 +272,7 @@ namespace LP.Server.Controllers
                 Aim = profile.Aim,
                 SendEmail = profile.SendEmail,
                 SendTelegram = profile.SendTelegram,
+                SendBrowserNotifications = profile.SendBrowserNotifications,
                 WithPhoto = profile.WithPhoto,
                 WithEmail = profile.WithEmail,
                 WithLikes = profile.WithLikes,
@@ -596,6 +598,8 @@ namespace LP.Server.Controllers
             profile.AgeTo = model.GetProperty("AgeTo").GetInt16();
             profile.SendEmail = model.GetProperty("SendEmail").GetBoolean();
             profile.SendTelegram = model.GetProperty("SendTelegram").GetBoolean();
+            profile.SendBrowserNotifications = model.TryGetProperty("SendBrowserNotifications", out var browserNotifications)
+                && browserNotifications.ValueKind == JsonValueKind.True;
             profile.WithPhoto = model.GetProperty("WithPhoto").GetBoolean();
             profile.WithEmail = model.GetProperty("WithEmail").GetBoolean();
             profile.WithLikes = model.GetProperty("WithLikes").GetBoolean();

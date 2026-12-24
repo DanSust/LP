@@ -3,6 +3,7 @@ import { Injectable, signal, computed, Inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { SignalRConnectionManager } from './SignalRConnectionManager';
+import { BrowserNotificationService } from './BrowserNotificationService';
 import { generateGUID } from '../common/GUID';
 import { API_BASE_URL } from '../app.config';
 
@@ -87,7 +88,8 @@ export class ChatService {
   constructor(
     private http: HttpClient,
     @Inject(API_BASE_URL) private base: string,
-    private connectionManager: SignalRConnectionManager
+    private connectionManager: SignalRConnectionManager,
+    private browserNotifications: BrowserNotificationService
   ) {
     this.registerHandlersOnce();
 
@@ -166,6 +168,7 @@ export class ChatService {
       this.chats.set(Array.isArray(chats) ? chats : []);
       this.chatsLoaded = true;
 
+      await this.browserNotifications.loadPreference();
       await this.connectToAllChats();
     } catch (error) {
       // Не помечаем список загруженным: после восстановления авторизации
@@ -320,6 +323,15 @@ export class ChatService {
 
     this.addMessage(message);
     this.updateChatLastMessage(message);
+
+    if (!message.own && !isHistoryReplay) {
+      const chatName = this.chats().find(chat => chat.id === message.chatId)?.name;
+      this.browserNotifications.showIncomingMessage(
+        message.chatId,
+        message.userName || chatName || 'Новое сообщение',
+        message.text
+      );
+    }
 
     if (message.chatId === this.activeChatId()) {
       if (!message.own) {

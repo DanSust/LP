@@ -1,10 +1,10 @@
-import { Inject, Injectable, signal } from '@angular/core';
+import { Inject, Injectable, inject, signal } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import {
   HubConnection,
   HubConnectionBuilder,
   HubConnectionState,
-  HttpTransportType,
   LogLevel
 } from '@microsoft/signalr';
 import { firstValueFrom, of } from 'rxjs';
@@ -41,6 +41,14 @@ export class SignalRConnectionManager {
   public reconnectAttempts = signal(0);
   public lastError = signal<string | null>(null);
 
+  private readonly document = inject(DOCUMENT);
+  private readonly handleBrowserOnline = () => this.retryAfterBrowserWake();
+  private readonly handleVisibilityChange = () => {
+    if (!this.document.hidden) {
+      this.retryAfterBrowserWake();
+    }
+  };
+
   constructor(
     private http: HttpClient,
     @Inject(API_BASE_URL) private base: string,
@@ -48,6 +56,8 @@ export class SignalRConnectionManager {
   ) {
     // Подключение запускается явно после загрузки пользователя (см. App.ngOnInit).
     // Автозапуск в конструкторе создавал гонку с /auth/status.
+    this.document.defaultView?.addEventListener('online', this.handleBrowserOnline);
+    this.document.addEventListener('visibilitychange', this.handleVisibilityChange);
   }
 
   /**
@@ -138,9 +148,9 @@ export class SignalRConnectionManager {
 
     const connection = new HubConnectionBuilder()
       .withUrl(fullUrl, {
-        withCredentials: true,
-        skipNegotiation: true,
-        transport: HttpTransportType.WebSockets
+        // Оставляем negotiate включённым: за reverse proxy он позволяет
+        // корректно привязать WebSocket к серверу и выбрать fallback transport.
+        withCredentials: true
       })
       .withAutomaticReconnect({
         nextRetryDelayInMilliseconds: retryContext => {
@@ -246,6 +256,22 @@ export class SignalRConnectionManager {
 
       this.ensureConnection().catch(() => this.scheduleReconnect());
     }, delay);
+  }
+
+  private retryAfterBrowserWake(): void {
+    if (this.manualDisconnect) {
+      return;
+    }
+
+    const state = this.hubConnection?.state;
+    if (state === HubConnectionState.Connected
+      || state === HubConnectionState.Connecting
+      || state === HubConnectionState.Reconnecting) {
+      return;
+    }
+
+    this.clearReconnectTimer();
+    void this.ensureConnection().catch(() => this.scheduleReconnect());
   }
 
   private clearReconnectTimer(): void {

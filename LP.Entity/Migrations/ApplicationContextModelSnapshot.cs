@@ -784,6 +784,9 @@ namespace LP.Entity.Migrations
                     b.Property<bool>("SendEmail")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("SendBrowserNotifications")
+                        .HasColumnType("bit");
+
                     b.Property<bool>("SendTelegram")
                         .HasColumnType("bit");
 
