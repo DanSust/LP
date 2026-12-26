@@ -99,6 +99,15 @@
       </mat-slider>
     </div>
 
+    <!-- Фильтр по общим интересам -->
+    <div class="filter-group">
+      <mat-slide-toggle class="shared-interests-toggle"
+                        [(ngModel)]="onlySharedInterests"
+                        (change)="onFilterChange()">
+        Только с общими интересами
+      </mat-slide-toggle>
+    </div>
+
     <!-- Кнопка применения -->
     <button class="apply-filters-btn" (click)="applyFilters()" color="accent">
       <app-icon name="search"></app-icon>

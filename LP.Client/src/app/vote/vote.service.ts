@@ -24,6 +24,21 @@ export class ProfileService {
   isLoading = signal(false);
   private buffer: Profile[] = [];
 
+  /** Id профиля, который был текущим в ленте /vote — восстанавливаем при возврате. */
+  private currentProfileId: string | null = null;
+
+  saveCurrentProfileId(id: string | null): void {
+    this.currentProfileId = id;
+  }
+
+  getCurrentProfileId(): string | null {
+    return this.currentProfileId;
+  }
+
+  clearCurrentProfileId(): void {
+    this.currentProfileId = null;
+  }
+
   private calculateAge(birthday: string): number {
     if (!birthday) return 0;
     const birthDate = new Date(birthday);
@@ -56,8 +71,8 @@ export class ProfileService {
     return params;
   }
 
-  // Динамическая подгрузка профилей
-  loadMoreProfiles(count: number = 5, age?: VoteAgeFilter) {
+  // Динамическая подгрузка профилей. firstUserId ставит сохранённый профиль первым.
+  loadMoreProfiles(count: number = 5, age?: VoteAgeFilter, firstUserId?: string | null) {
     if (this.isLoading()) return; // Предотвращаем двойную загрузку
 
     if (this.lastLoadEmpty) {
@@ -68,8 +83,11 @@ export class ProfileService {
     this.isLoading.set(true);
     console.log(`Загружаем ${count} профилей...`);
 
+    const params: Record<string, string> = { count: String(count), ...this.ageParams(age) };
+    if (firstUserId) params['firstUserId'] = firstUserId;
+
     this.http.get<any>(`${this.baseUrl}/Votes/list`, {
-      params: { count: String(count), ...this.ageParams(age) },
+      params,
       withCredentials: true
     })
       .subscribe({
@@ -126,7 +144,7 @@ export class ProfileService {
       });
   }
 
-  loadProfile(id: string) {    
+  loadProfile(id: string) {
     this.http.get<any>(`${this.baseUrl}/Users/view?id=${id}`, { withCredentials: true })
       .subscribe({
         next: (response) => {
@@ -176,8 +194,8 @@ export class ProfileService {
       });
   }
 
-  loadProfiles(count: number = 1, age?: VoteAgeFilter) {
-    this.loadMoreProfiles(count, age);
+  loadProfiles(count: number = 1, age?: VoteAgeFilter, firstUserId?: string | null) {
+    this.loadMoreProfiles(count, age, firstUserId);
   }
 
   /**

@@ -57,6 +57,9 @@ $color-blue: #03a9f4;
   background-color: #03a9f4 !important;
 }
 
+.mdc-label {
+  color: white;
+}
 
 .gallery-wrapper {
   position: relative;
@@ -206,6 +209,11 @@ $color-blue: #03a9f4;
 
       mat-form-field.interests-select {
         width: 100% !important;
+      }
+
+      .shared-interests-toggle {
+        color: rgba(255, 255, 255, 0.87);
+        font-size: 14px;
       }
     }
 

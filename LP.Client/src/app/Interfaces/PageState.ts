@@ -7,6 +7,7 @@ export interface PageState {
     selectedCityId: string;
     useGeolocation: boolean;
     radiusKm: number;
+    onlySharedInterests?: boolean;
     cityControlValue: string | null;
     latitude?: number | null;
     longitude?: number | null;

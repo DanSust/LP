@@ -42,6 +42,7 @@ interface SearchFilters {
   latitude?: number;
   longitude?: number;
   radiusKm: number;
+  onlySharedInterests: boolean;
   page?: number;
   pageSize?: number;
   sortGUID?: string;
@@ -88,6 +89,7 @@ export class SearchComponent implements OnInit, AfterViewInit, OnDestroy {
   // 🔥 ФИЛЬТРЫ
   ageMin: number = 18;
   ageMax: number = 80;
+  onlySharedInterests: boolean = false;
   selectedInterests: string[] = [];
   availableInterests: Interest[] = [];
 
@@ -143,7 +145,7 @@ export class SearchComponent implements OnInit, AfterViewInit, OnDestroy {
   ngOnInit(): void {
     scroll(0, 0);
     // Возрастные фильтры переживают перезагрузку страницы (в отличие от in-memory состояния).
-    this.restoreAgeFilters();
+    this.restoreFilters();
     const savedState = this.pageStateService.getState('search');
 
     if (savedState) {
@@ -245,24 +247,28 @@ export class SearchComponent implements OnInit, AfterViewInit, OnDestroy {
     localStorage.setItem(this.GEO_HINT_KEY, 'true');
   }
 
-  /** Сохраняет выбранный возрастной диапазон, чтобы он не сбрасывался при F5. */
-  private persistAgeFilters(): void {
+  /** Сохраняет фильтры, чтобы они не сбрасывались при F5. */
+  private persistFilters(): void {
     try {
       sessionStorage.setItem(
         this.AGE_FILTERS_KEY,
-        JSON.stringify({ ageMin: this.ageMin, ageMax: this.ageMax })
+        JSON.stringify({
+          ageMin: this.ageMin,
+          ageMax: this.ageMax,
+          onlySharedInterests: this.onlySharedInterests
+        })
       );
     } catch {
       // sessionStorage может быть недоступен (приватный режим) — молча игнорируем.
     }
   }
 
-  private restoreAgeFilters(): void {
+  private restoreFilters(): void {
     try {
       const raw = sessionStorage.getItem(this.AGE_FILTERS_KEY);
       if (!raw) return;
 
-      const parsed = JSON.parse(raw) as { ageMin?: number; ageMax?: number };
+      const parsed = JSON.parse(raw) as { ageMin?: number; ageMax?: number; onlySharedInterests?: boolean };
       const min = Number(parsed?.ageMin);
       const max = Number(parsed?.ageMax);
 
@@ -275,6 +281,9 @@ export class SearchComponent implements OnInit, AfterViewInit, OnDestroy {
       if (this.ageMin > this.ageMax) {
         this.ageMin = 18;
         this.ageMax = 80;
+      }
+      if (typeof parsed?.onlySharedInterests === 'boolean') {
+        this.onlySharedInterests = parsed.onlySharedInterests;
       }
     } catch {
       sessionStorage.removeItem(this.AGE_FILTERS_KEY);
@@ -313,6 +322,7 @@ export class SearchComponent implements OnInit, AfterViewInit, OnDestroy {
     this.radiusKm = Number.isFinite(restoredRadius) && restoredRadius >= 1 && restoredRadius <= 500
       ? restoredRadius
       : 50;
+    this.onlySharedInterests = Boolean(filters?.onlySharedInterests);
     this.showFilters = state.showFilters ?? true;
 
     // Восстанавливаем пагинацию
@@ -390,6 +400,7 @@ export class SearchComponent implements OnInit, AfterViewInit, OnDestroy {
         selectedCityId: this.selectedCityId,
         useGeolocation: this.useGeolocation,
         radiusKm: this.radiusKm,
+        onlySharedInterests: this.onlySharedInterests,
         cityControlValue: cityName,
         latitude: this.currentPosition?.latitude ?? null,
         longitude: this.currentPosition?.longitude ?? null
@@ -531,6 +542,7 @@ export class SearchComponent implements OnInit, AfterViewInit, OnDestroy {
       cityId: this.selectedCityId || null,
       useGeolocation: this.useGeolocation,
       radiusKm: this.radiusKm,
+      onlySharedInterests: this.onlySharedInterests,
       page: this.currentPage,
       pageSize: this.pageSize,
       sortGUID: this.sortGUID
@@ -725,24 +737,25 @@ export class SearchComponent implements OnInit, AfterViewInit, OnDestroy {
     this.sortGUID = generateGUID();
     this.resetPagination();
     this.pageStateService.clearState('search');
-    this.persistAgeFilters();
+    this.persistFilters();
     this.loadImages(true);
   }
 
   onFilterChange(): void {
-    this.persistAgeFilters();
+    this.persistFilters();
     // Можно добавить дебаунс для автоматической загрузки при изменении фильтров
   }
 
   clearFilters(): void {
     this.ageMin = 18;
     this.ageMax = 80;
-    this.persistAgeFilters();
+    this.persistFilters();
     this.selectedInterests = [];
     this.selectedCityId = '';
     this.cityControl.setValue('');
     this.useGeolocation = false;
     this.radiusKm = 50;
+    this.onlySharedInterests = false;
     this.currentPosition = null;
     this.locationError = null;
     this.resetPagination();

@@ -346,7 +346,8 @@ namespace LP.Server.Controllers
         public async Task<IActionResult> GetVoteList(
             int count = 5,
             [FromQuery] int? ageMin = null,
-            [FromQuery] int? ageMax = null)
+            [FromQuery] int? ageMax = null,
+            [FromQuery] Guid? firstUserId = null)
         {
             count = Math.Clamp(count, 1, 20);
 
@@ -386,30 +387,47 @@ namespace LP.Server.Controllers
                                 && x.Birthday >= minBirthDate
                                 && x.Birthday <= maxBirthDate);
 
-                var totalN = await queryN.CountAsync();
-                if (totalN == 0)
+                var firstIdN = firstUserId.HasValue && await queryN.AnyAsync(x => x.Id == firstUserId.Value)
+                    ? firstUserId.Value
+                    : (Guid?)null;
+                var poolN = firstIdN.HasValue ? queryN.Where(x => x.Id != firstIdN.Value) : queryN;
+                var randomCountN = firstIdN.HasValue ? Math.Max(0, count - 1) : count;
+
+                var totalN = await poolN.CountAsync();
+                if (totalN == 0 && !firstIdN.HasValue)
                     return Ok(new List<object>());
 
-                var offsetN = totalN <= count ? 0 : Random.Shared.Next(0, totalN - count + 1);
-                var randomIdsN = await queryN
-                    .OrderBy(u => u.Id)
-                    .Skip(offsetN)
-                    .Take(count)
-                    .Select(x => x.Id)
-                    .ToListAsync();
+                var offsetN = randomCountN == 0 || totalN <= randomCountN
+                    ? 0
+                    : Random.Shared.Next(0, totalN - randomCountN + 1);
+                var randomIdsN = randomCountN == 0
+                    ? new List<Guid>()
+                    : await poolN
+                        .OrderBy(u => u.Id)
+                        .Skip(offsetN)
+                        .Take(randomCountN)
+                        .Select(x => x.Id)
+                        .ToListAsync();
 
-                if (randomIdsN.Count == 0)
+                var selectedIdsN = firstIdN.HasValue
+                    ? new List<Guid> { firstIdN.Value }.Concat(randomIdsN).ToList()
+                    : randomIdsN;
+
+                if (selectedIdsN.Count == 0)
                     return Ok(new List<object>());
 
-                var userDataN = await _context.Users
+                var orderN = selectedIdsN.Select((id, i) => new { id, i }).ToDictionary(x => x.id, x => x.i);
+                var userDataN = (await _context.Users
                     .AsNoTracking()
-                    .Where(u => randomIdsN.Contains(u.Id))
+                    .Where(u => selectedIdsN.Contains(u.Id))
                     .Select(u => new { u.Id, u.Caption, u.Sex, u.Birthday })
-                    .ToListAsync();
+                    .ToListAsync())
+                    .OrderBy(u => orderN[u.Id])
+                    .ToList();
 
                 var profilesN = await _context.Profiles
                     .AsNoTracking()
-                    .Where(p => randomIdsN.Contains(p.UserId))
+                    .Where(p => selectedIdsN.Contains(p.UserId))
                     .Select(p => new { p.UserId, p.CityId, p.Height, p.Weight, p.Description })
                     .ToListAsync();
 
@@ -433,13 +451,13 @@ namespace LP.Server.Controllers
 
                 var photosN = await _context.Photos
                     .AsNoTracking()
-                    .Where(p => randomIdsN.Contains(p.User.Id))
+                    .Where(p => selectedIdsN.Contains(p.User.Id))
                     .Select(p => new { p.Id, p.Path, UserId = p.User.Id })
                     .ToListAsync();
 
                 var interestsN = await _context.UserInterests
                     .AsNoTracking()
-                    .Where(ui => randomIdsN.Contains(ui.User.Id))
+                    .Where(ui => selectedIdsN.Contains(ui.User.Id))
                     .Select(ui => new { UserId = ui.User.Id, ui.Interest.Id, ui.Interest.Name, ui.Interest.Path })
                     .ToListAsync();
 
@@ -504,30 +522,47 @@ namespace LP.Server.Controllers
                 query = query.Where(x => _context.Photos.Any(p => p.User.Id == x.Id));
             }
 
-            var total = await query.CountAsync();
-            if (total == 0)
+            var firstId = firstUserId.HasValue && await query.AnyAsync(x => x.Id == firstUserId.Value)
+                ? firstUserId.Value
+                : (Guid?)null;
+            var pool = firstId.HasValue ? query.Where(x => x.Id != firstId.Value) : query;
+            var randomCount = firstId.HasValue ? Math.Max(0, count - 1) : count;
+
+            var total = await pool.CountAsync();
+            if (total == 0 && !firstId.HasValue)
                 return Ok(new List<object>());
 
-            var offset = total <= count ? 0 : Random.Shared.Next(0, total - count + 1);
-            var randomIds = await query
-                .OrderBy(u => u.Id)
-                .Skip(offset)
-                .Take(count)
-                .Select(x => x.Id)
-                .ToListAsync();
+            var offset = randomCount == 0 || total <= randomCount
+                ? 0
+                : Random.Shared.Next(0, total - randomCount + 1);
+            var randomIds = randomCount == 0
+                ? new List<Guid>()
+                : await pool
+                    .OrderBy(u => u.Id)
+                    .Skip(offset)
+                    .Take(randomCount)
+                    .Select(x => x.Id)
+                    .ToListAsync();
 
-            if (randomIds.Count == 0)
+            var selectedIds = firstId.HasValue
+                ? new List<Guid> { firstId.Value }.Concat(randomIds).ToList()
+                : randomIds;
+
+            if (selectedIds.Count == 0)
                 return Ok(new List<object>());
 
-            var userData = await _context.Users
+            var order = selectedIds.Select((id, i) => new { id, i }).ToDictionary(x => x.id, x => x.i);
+            var userData = (await _context.Users
                 .AsNoTracking()
-                .Where(u => randomIds.Contains(u.Id))
+                .Where(u => selectedIds.Contains(u.Id))
                 .Select(u => new { u.Id, u.Caption, u.Sex, u.Birthday })
-                .ToListAsync();
+                .ToListAsync())
+                .OrderBy(u => order[u.Id])
+                .ToList();
 
             var profiles = await _context.Profiles
                 .AsNoTracking()
-                .Where(p => randomIds.Contains(p.UserId))
+                .Where(p => selectedIds.Contains(p.UserId))
                 .Select(p => new { p.UserId, p.CityId, p.Height, p.Weight, p.Description })
                 .ToListAsync();
 
@@ -551,13 +586,13 @@ namespace LP.Server.Controllers
 
             var photos = await _context.Photos
                 .AsNoTracking()
-                .Where(p => randomIds.Contains(p.User.Id))
+                .Where(p => selectedIds.Contains(p.User.Id))
                 .Select(p => new { p.Id, p.Path, UserId = p.User.Id })
                 .ToListAsync();
 
             var interests = await _context.UserInterests
                 .AsNoTracking()
-                .Where(ui => randomIds.Contains(ui.User.Id))
+                .Where(ui => selectedIds.Contains(ui.User.Id))
                 .Select(ui => new
                 {
                     UserId = ui.User.Id,
@@ -617,6 +652,7 @@ namespace LP.Server.Controllers
             public double? Latitude { get; set; }
             public double? Longitude { get; set; }
             public int RadiusKm { get; set; } = 50;
+            public bool OnlySharedInterests { get; set; }
             public int Page { get; set; } = 1;
             public int PageSize { get; set; } = 20;
             public Guid SortGuid { get; set; }
@@ -636,6 +672,15 @@ namespace LP.Server.Controllers
 
                 // Скрываем заблокированных и тех, на кого пожаловались как на спам.
                 var hiddenIds = await _context.HiddenUserIds(userId).ToListAsync();
+
+                // Интересы текущего пользователя для фильтра «Только с общими интересами».
+                var myInterestIds = filters.OnlySharedInterests
+                    ? await _context.UserInterests
+                        .AsNoTracking()
+                        .Where(ui => ui.User.Id == userId)
+                        .Select(ui => ui.Interest.Id)
+                        .ToListAsync()
+                    : new List<Guid>();
 
                 // Вычисляем даты для фильтра по возрасту
                 var today = DateOnly.FromDateTime(DateTime.Now);
@@ -749,6 +794,18 @@ namespace LP.Server.Controllers
                     {
                         query = query.Where(x => x.Profile.CityId == cityGuid);
                     }
+                }
+
+                // Только пользователи с хотя бы одним общим интересом.
+                if (filters.OnlySharedInterests)
+                {
+                    if (myInterestIds.Count == 0)
+                    {
+                        return Ok(Array.Empty<object>());
+                    }
+
+                    query = query.Where(x => _context.UserInterests
+                        .Any(ui => ui.User.Id == x.User.Id && myInterestIds.Contains(ui.Interest.Id)));
                 }
 
                 // SortGuid задаёт случайный, но стабильный порядок в рамках одного поиска.

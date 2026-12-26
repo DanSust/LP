@@ -209,7 +209,15 @@ export class VoteComponent implements OnInit, AfterViewInit {
       const card = this.photoContainer?.nativeElement?.querySelector('.active-card') as HTMLElement | null;
       if (card && card.scrollTop > 0) card.scrollTop = 0;
     });
+
+    // Запоминаем текущий профиль ленты /vote (одиночный просмотр /vote/:id не меняет позицию ленты).
+    effect(() => {
+      if (this.isDestroyed || this.userId) return;
+      this.profileService.saveCurrentProfileId(this.profiles()[0]?.id ?? null);
+    });
   }
+
+  private isDestroyed = false;
 
   private routeSub?: Subscription;
   ngOnInit(): void {   
@@ -244,6 +252,12 @@ export class VoteComponent implements OnInit, AfterViewInit {
       this.dragDelta.set(0);
       this.isDragging.set(false);
 
+      const fromSearchOrChat = this.navService.cameFrom('/search')
+        || this.navService.cameFrom('/chat');
+      if (fromSearchOrChat) {
+        this.profileService.clearCurrentProfileId();
+      }
+
       if (this.userId) {
         this.profileService.loadProfile(this.userId);
         this.cameFromSearch.set(this.navService.cameFrom('/search')
@@ -251,13 +265,19 @@ export class VoteComponent implements OnInit, AfterViewInit {
           || this.navService.cameFrom('/scroll')
           || this.navService.cameFrom('/chat'));
       } else {
-        this.profileService.loadProfiles(1, this.getAgeFilter());
+        const restoredId = fromSearchOrChat ? null : this.profileService.getCurrentProfileId();
+        this.profileService.loadProfiles(
+          restoredId ? this.BATCH_SIZE : 1,
+          this.getAgeFilter(),
+          restoredId
+        );
       }
     });
     scroll(0, 0);
   }
 
   ngOnDestroy(): void {
+    this.isDestroyed = true;
     this.routeSub?.unsubscribe();
     this.swipeAbort?.abort();
     this.swipeAbort = undefined;
